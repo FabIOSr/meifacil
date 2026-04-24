@@ -1,0 +1,258 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { convexQuery } from '@convex-dev/react-query'
+import { api } from '../../convex/_generated/api'
+import { useState, useMemo } from 'react'
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { AuthGuard } from '../components/AuthGuard'
+import { TransactionModal } from '../components/TransactionModal'
+
+export const Route = createFileRoute('/historico')({
+  component: () => (
+    <AuthGuard>
+      <HistoricoPage />
+    </AuthGuard>
+  ),
+})
+
+function HistoricoPage() {
+  const { data: transactions } = useSuspenseQuery(convexQuery(api.transactions.list, {}))
+  const [filter, setFilter] = useState<'all' | 'entrada' | 'saida'>('all')
+  const [search, setSearch] = useState('')
+  const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  
+  // Month selection state
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>()
+    const current = new Date().toISOString().slice(0, 7)
+    months.add(current)
+    
+    transactions?.forEach(t => {
+      months.add(t.data.slice(0, 7))
+    })
+    
+    return Array.from(months).sort((a, b) => a.localeCompare(b))
+  }, [transactions])
+
+  const [selectedMonthIndex, setSelectedMonthIndex] = useState(availableMonths.length - 1)
+  const selectedMonth = availableMonths[selectedMonthIndex]
+
+  const formatMonthName = (monthKey: string) => {
+    if (!monthKey) return ''
+    const [year, month] = monthKey.split('-')
+    const date = new Date(parseInt(year), parseInt(month) - 1, 1)
+    const name = date.toLocaleDateString('pt-BR', { month: 'long' })
+    return name.charAt(0).toUpperCase() + name.slice(1)
+  }
+
+  const prevMonth = availableMonths[selectedMonthIndex - 1]
+  const nextMonth = availableMonths[selectedMonthIndex + 1]
+
+  const filteredTransactions = transactions?.filter(t => {
+    const matchesMonth = t.data.startsWith(selectedMonth)
+    const matchesFilter = filter === 'all' || t.tipo === filter
+    const matchesSearch = (t.descricao || '').toLowerCase().includes(search.toLowerCase())
+    return matchesMonth && matchesFilter && matchesSearch
+  })
+
+  const income = filteredTransactions
+    ?.filter(t => t.tipo === 'entrada')
+    .reduce((acc, t) => acc + t.valor, 0) || 0
+  
+  const expenses = filteredTransactions
+    ?.filter(t => t.tipo === 'saida')
+    .reduce((acc, t) => acc + t.valor, 0) || 0
+
+  const balance = income - expenses
+
+  // Group by date
+  const grouped = filteredTransactions?.reduce((acc: any, t) => {
+    const date = t.data
+    if (!acc[date]) acc[date] = []
+    acc[date].push(t)
+    return acc
+  }, {})
+
+  const handleEdit = (t: any) => {
+    setSelectedTransaction(t)
+    setIsModalOpen(true)
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-[#FDFCF6] max-w-[420px] mx-auto pb-24">
+      {/* Header */}
+      <header className="sticky top-0 bg-[#FDFCF6]/80 backdrop-blur-md z-30 p-6 flex items-center justify-between">
+        <Link to="/dashboard" className="text-gray-400">
+          <ChevronLeft className="w-6 h-6" />
+        </Link>
+        <h1 className="font-serif font-bold text-xl text-[#1A1A1A]">Histórico</h1>
+        <div className="w-6 h-6" />
+      </header>
+
+      {/* Month Selector (Same as Dashboard) */}
+      <div className="px-6 mb-4">
+        <div className="flex items-center justify-between bg-white/50 p-1 rounded-full border border-gray-100 relative h-12">
+          <button 
+            onClick={() => prevMonth && setSelectedMonthIndex(i => i - 1)}
+            disabled={!prevMonth}
+            className={`px-4 h-full flex items-center text-xs font-bold transition-opacity ${prevMonth ? 'text-gray-400 opacity-100 active:opacity-60' : 'opacity-0 pointer-events-none'}`}
+          >
+            <ChevronLeft className="w-4 h-4 mr-1" />
+            {formatMonthName(prevMonth)}
+          </button>
+          
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="bg-brand-green text-white px-6 py-2 rounded-full text-sm font-bold shadow-md shadow-green-100">
+              {formatMonthName(selectedMonth)}
+            </div>
+          </div>
+
+          <button 
+            onClick={() => nextMonth && setSelectedMonthIndex(i => i + 1)}
+            disabled={!nextMonth}
+            className={`px-4 h-full flex items-center text-xs font-bold transition-opacity ${nextMonth ? 'text-gray-400 opacity-100 active:opacity-60' : 'opacity-0 pointer-events-none'}`}
+          >
+            {formatMonthName(nextMonth)}
+            <ChevronRight className="w-4 h-4 ml-1" />
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="px-6 mb-6">
+        <div className="flex gap-2">
+          {[
+            { id: 'all', label: 'Todos' },
+            { id: 'entrada', label: '↑ Entradas' },
+            { id: 'saida', label: '↓ Saídas' },
+          ].map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setFilter(p.id as any)}
+              className={`flex-1 py-2.5 rounded-full text-xs font-bold transition-all border ${filter === p.id ? 'bg-brand-green border-brand-green text-white shadow-md' : 'bg-white border-gray-100 text-gray-400'}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary Strip */}
+      <div className="p-4">
+        <div className="bg-white rounded-3xl p-4 flex justify-between shadow-sm border border-gray-50">
+          <div className="text-center">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Entradas</p>
+            <p className="text-sm font-bold text-brand-green">R$ {income.toLocaleString('pt-BR')}</p>
+          </div>
+          <div className="w-px h-8 bg-gray-100 self-center" />
+          <div className="text-center">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Saídas</p>
+            <p className="text-sm font-bold text-brand-coral">R$ {expenses.toLocaleString('pt-BR')}</p>
+          </div>
+          <div className="w-px h-8 bg-gray-100 self-center" />
+          <div className="text-center">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Saldo</p>
+            <p className="text-sm font-bold text-gray-900">R$ {balance.toLocaleString('pt-BR')}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="px-6 mb-4">
+        <div className="relative group">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+            <Search className="w-4 h-4" />
+          </span>
+          <input 
+            type="text" 
+            placeholder="Buscar lançamento..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full bg-white border border-gray-100 focus:border-brand-green/30 focus:ring-4 focus:ring-brand-green/5 outline-none rounded-2xl py-4 pl-12 pr-4 text-sm transition-all shadow-sm"
+          />
+        </div>
+      </div>
+
+      {/* List */}
+      <div className="px-6 space-y-6 flex-1">
+        {(!grouped || Object.keys(grouped).length === 0) ? (
+          <div className="py-20 flex flex-col items-center justify-center text-center space-y-4">
+            <div className="text-6xl grayscale opacity-20">📥</div>
+            <div>
+              <p className="font-bold text-gray-900">Nenhum lançamento</p>
+              <p className="text-sm text-gray-400 mt-1">Registre pelo WhatsApp ou pelo botão + no início</p>
+            </div>
+          </div>
+        ) : (
+          Object.entries(grouped).map(([date, items]: [string, any]) => (
+            <div key={date} className="space-y-2">
+              <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-2">
+                {new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' })}
+              </h4>
+              <div className="bg-white rounded-3xl shadow-sm overflow-hidden divide-y divide-gray-50 border border-gray-50">
+                {items.map((t: any) => (
+                  <div 
+                    key={t._id} 
+                    onClick={() => handleEdit(t)}
+                    className="p-4 flex items-center gap-4 active:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold ${t.tipo === 'entrada' ? 'bg-green-50 text-brand-green' : 'bg-red-50 text-brand-coral'}`}>
+                      {t.tipo === 'entrada' ? '↑' : '↓'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-gray-900 truncate">{t.descricao || 'Sem descrição'}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="px-2 py-0.5 bg-gray-100 text-[10px] font-bold text-gray-400 rounded-full uppercase tracking-tight">{t.categoria || 'Outro'}</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className={`text-sm font-bold whitespace-nowrap ${t.tipo === 'entrada' ? 'text-brand-green' : 'text-brand-coral'}`}>
+                         R$ {t.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      </p>
+                      <p className="text-[10px] text-gray-300 font-medium tracking-tight">14:30</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+        
+        {filteredTransactions && filteredTransactions.length > 0 && (
+          <button className="w-full py-6 text-brand-green font-bold text-sm">Carregar mais</button>
+        )}
+      </div>
+
+      {/* Edit Modal */}
+      <TransactionModal 
+        isOpen={isModalOpen} 
+        onClose={() => {
+          setIsModalOpen(false)
+          setSelectedTransaction(null)
+        }}
+        transaction={selectedTransaction}
+      />
+
+      {/* Bottom Nav */}
+      <nav className="fixed bottom-0 left-0 right-0 h-20 bg-white border-t border-gray-100 flex items-center justify-around px-4 z-40 max-w-[420px] mx-auto">
+        <Link to="/dashboard" className="flex flex-col items-center gap-1 text-gray-400">
+          <span className="text-xl">🏠</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">Início</span>
+        </Link>
+        <Link to="/historico" className="flex flex-col items-center gap-1 text-brand-green">
+          <span className="text-xl">📋</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">Histórico</span>
+        </Link>
+        <Link to="/whatsapp" className="flex flex-col items-center gap-1 text-gray-400">
+          <span className="text-xl">💬</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">WhatsApp</span>
+        </Link>
+        <Link to="/perfil" className="flex flex-col items-center gap-1 text-gray-400">
+          <span className="text-xl">👤</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider">Perfil</span>
+        </Link>
+      </nav>
+    </div>
+  )
+}

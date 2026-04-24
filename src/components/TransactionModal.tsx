@@ -1,0 +1,238 @@
+import { useState, useEffect } from 'react'
+import { useMutation } from 'convex/react'
+import { api } from '../../convex/_generated/api'
+import { X, Calendar, Tag, FileText, Loader2, Trash2 } from 'lucide-react'
+
+interface TransactionModalProps {
+  isOpen: boolean
+  onClose: () => void
+  initialType?: 'entrada' | 'saida'
+  transaction?: any // If provided, we are in edit mode
+}
+
+export function TransactionModal({ isOpen, onClose, initialType = 'entrada', transaction }: TransactionModalProps) {
+  const createTransaction = useMutation(api.transactions.create)
+  const updateTransaction = useMutation(api.transactions.update)
+  const removeTransaction = useMutation(api.transactions.remove)
+  
+  const [tipo, setTipo] = useState<'entrada' | 'saida'>(initialType)
+  const [valor, setValor] = useState('')
+  const [descricao, setDescricao] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const [data, setData] = useState(new Date().toISOString().split('T')[0])
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  // Pre-fill if editing
+  useEffect(() => {
+    if (transaction) {
+      setTipo(transaction.tipo)
+      setValor((transaction.valor * 100).toString())
+      setDescricao(transaction.descricao || '')
+      setCategoria(transaction.categoria || '')
+      setData(transaction.data)
+    } else {
+      setTipo(initialType)
+      setValor('')
+      setDescricao('')
+      setCategoria('')
+      setData(new Date().toISOString().split('T')[0])
+    }
+  }, [transaction, initialType, isOpen])
+
+  if (!isOpen) return null
+
+  const formatCurrency = (value: string) => {
+    const digits = value.replace(/\D/g, '')
+    const numberValue = parseInt(digits) / 100
+    if (isNaN(numberValue)) return ''
+    return numberValue.toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    })
+  }
+
+  const handleValorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value.replace(/\D/g, '')
+    setValor(value)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!valor || parseFloat(valor) === 0) return
+    
+    setIsSubmitting(true)
+    try {
+      const payload = {
+        valor: parseInt(valor) / 100,
+        tipo,
+        descricao: descricao || undefined,
+        categoria: categoria || 'Outro',
+        data,
+      }
+
+      if (transaction) {
+        await updateTransaction({
+          id: transaction._id,
+          ...payload
+        })
+      } else {
+        await createTransaction({
+          ...payload,
+          origem: 'dashboard',
+        })
+      }
+      onClose()
+    } catch (error: any) {
+      console.error('Full error:', error)
+      alert('Erro ao salvar lançamento: ' + (error.message || 'Erro desconhecido'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!transaction) return
+    if (!confirm('Tem certeza que deseja excluir este lançamento?')) return
+
+    setIsDeleting(true)
+    try {
+      await removeTransaction({ id: transaction._id })
+      onClose()
+    } catch (error) {
+      alert('Erro ao excluir')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const categorias = tipo === 'entrada' 
+    ? ['Venda', 'Serviço', 'Investimento', 'Outro']
+    : ['Aluguel', 'Estoque', 'Marketing', 'Ferramentas', 'Impostos', 'Outro']
+
+  return (
+    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex flex-col items-center justify-end animate-in fade-in duration-200">
+      <div className="absolute inset-0" onClick={onClose} />
+      
+      <div className="relative w-full max-w-[420px] bg-brand-off-white rounded-t-[32px] p-6 pb-10 space-y-6 animate-in slide-in-from-bottom duration-300 shadow-2xl overflow-y-auto max-h-[90vh]">
+        <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-2" />
+        
+        <div className="flex justify-between items-center">
+          <h3 className="text-xl font-serif font-bold text-gray-900">
+            {transaction ? 'Editar lançamento' : 'Novo lançamento'}
+          </h3>
+          <div className="flex items-center gap-2">
+            {transaction && (
+              <button 
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="w-8 h-8 flex items-center justify-center bg-red-50 rounded-full text-brand-coral active:scale-95 transition-all"
+              >
+                {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              </button>
+            )}
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center bg-gray-100 rounded-full text-gray-400">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tipo Toggle */}
+        <div className="flex p-1 bg-gray-100 rounded-2xl">
+          <button 
+            onClick={() => setTipo('entrada')}
+            className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all ${tipo === 'entrada' ? 'bg-white text-brand-green shadow-sm' : 'text-gray-400'}`}
+          >
+            Entrada
+          </button>
+          <button 
+            onClick={() => setTipo('saida')}
+            className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all ${tipo === 'saida' ? 'bg-white text-brand-coral shadow-sm' : 'text-gray-400'}`}
+          >
+            Saída
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Valor Input */}
+          <div className="text-center">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Valor do lançamento</p>
+            <div className="relative flex items-center justify-center">
+              <span className={`text-4xl font-serif font-bold mr-2 ${tipo === 'entrada' ? 'text-brand-green' : 'text-brand-coral'}`}>
+                {tipo === 'entrada' ? '+' : '-'}
+              </span>
+              <input 
+                type="tel"
+                value={formatCurrency(valor)}
+                onChange={handleValorChange}
+                placeholder="R$ 0,00"
+                className={`text-4xl font-serif font-bold bg-transparent outline-none max-w-[240px] text-center ${tipo === 'entrada' ? 'text-brand-green' : 'text-brand-coral'} placeholder:text-gray-200`}
+                autoFocus
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {/* Descrição */}
+            <div className="bg-white rounded-2xl p-4 flex items-center gap-3 shadow-sm border border-gray-50">
+              <FileText className="w-5 h-5 text-gray-300" />
+              <input 
+                type="text"
+                placeholder="O que você vendeu ou comprou?"
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                className="flex-1 bg-transparent outline-none text-sm font-medium text-gray-700"
+              />
+            </div>
+
+            {/* Categoria Selection */}
+            <div className="bg-white rounded-2xl p-4 space-y-3 shadow-sm border border-gray-50">
+              <div className="flex items-center gap-2">
+                <Tag className="w-4 h-4 text-gray-300" />
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Categoria</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {categorias.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoria(cat)}
+                    className={`px-4 py-2 rounded-full text-xs font-bold transition-all border ${categoria === cat ? 'bg-brand-green border-brand-green text-white shadow-sm' : 'bg-gray-50 border-transparent text-gray-400 hover:border-gray-200'}`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Data */}
+            <div className="bg-white rounded-2xl p-4 flex items-center gap-3 shadow-sm border border-gray-50">
+              <Calendar className="w-5 h-5 text-gray-300" />
+              <input 
+                type="date"
+                value={data}
+                onChange={(e) => setData(e.target.value)}
+                className="flex-1 bg-transparent outline-none text-sm font-medium text-gray-700"
+              />
+            </div>
+          </div>
+
+          <button 
+            type="submit"
+            disabled={!valor || isSubmitting}
+            className={`w-full py-4 rounded-2xl font-bold text-white shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:grayscale ${tipo === 'entrada' ? 'bg-brand-green shadow-green-200' : 'bg-brand-coral shadow-coral-100'}`}
+          >
+            {isSubmitting ? (
+              <div className="flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Salvando...
+              </div>
+            ) : (
+              transaction ? 'Salvar alterações' : `Confirmar ${tipo}`
+            )}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
