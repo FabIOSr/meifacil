@@ -2,9 +2,7 @@ import { createFileRoute, useNavigate, useLocation } from '@tanstack/react-route
 import { useState } from 'react'
 import { useAuth } from '../components/AuthGuard'
 import { CheckCircle2 } from 'lucide-react'
-import { useMutation } from 'convex/react'
-import { api } from '../../convex/_generated/api'
-
+import { updateProfile } from '../lib/queries'
 import { AuthGuard } from '../components/AuthGuard'
 
 export const Route = createFileRoute('/onboarding')({
@@ -18,8 +16,7 @@ export const Route = createFileRoute('/onboarding')({
 function OnboardingPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { profile } = useAuth()
-  const updateProfile = useMutation(api.users.updateProfile)
+  const { profile, user, refreshProfile } = useAuth()
   
   // Read state from AuthGuard or profile
   const { 
@@ -49,23 +46,26 @@ function OnboardingPage() {
     try {
       if (currentStep === 0) {
         // Save Name
-        await updateProfile({ nome: formData.name, onboarding_step: 1 })
+        await updateProfile(user!.id, { nome: formData.name, onboarding_step: 1 })
+        await refreshProfile()
         setCurrentStep(1)
       } else if (currentStep === 1) {
         // Save Activity
-        await updateProfile({ atividade: formData.activity, onboarding_step: 2 })
+        await updateProfile(user!.id, { atividade: formData.activity, onboarding_step: 2 })
+        await refreshProfile()
         setCurrentStep(2)
       } else if (currentStep === 2) {
         // Save MEI Type and Finish
         setIsFinishing(true)
-        await updateProfile({ 
+        await updateProfile(user!.id, { 
           atividade: formData.activity,
           cnpj: formData.cnpj,
           dia_vencimento_das: formData.dasDueDay,
           tipo_atividade: formData.activityType,
           onboarding_step: 3,
-          onboardingCompleted: true 
+          onboarding_completo: true 
         })
+        await refreshProfile()
         
         setShowSuccess(true)
         

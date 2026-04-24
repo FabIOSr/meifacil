@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { useMutation } from 'convex/react'
-import { api } from '../../convex/_generated/api'
 import { X, Calendar, Tag, FileText, Loader2, Trash2 } from 'lucide-react'
+import { useAuth } from './AuthGuard'
+import { createTransaction, updateTransaction, deleteTransaction } from '../lib/queries'
+import { useQueryClient } from '@tanstack/react-query'
 
 interface TransactionModalProps {
   isOpen: boolean
@@ -11,9 +12,8 @@ interface TransactionModalProps {
 }
 
 export function TransactionModal({ isOpen, onClose, initialType = 'entrada', transaction }: TransactionModalProps) {
-  const createTransaction = useMutation(api.transactions.create)
-  const updateTransaction = useMutation(api.transactions.update)
-  const removeTransaction = useMutation(api.transactions.remove)
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
   
   const [tipo, setTipo] = useState<'entrada' | 'saida'>(initialType)
   const [valor, setValor] = useState('')
@@ -66,22 +66,20 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
       const payload = {
         valor: parseInt(valor) / 100,
         tipo,
-        descricao: descricao || undefined,
-        categoria: categoria || 'Outro',
+        descricao: descricao || null,
+        categoria: categoria || 'outro',
         data,
       }
 
       if (transaction) {
-        await updateTransaction({
-          id: transaction._id,
-          ...payload
-        })
+        await updateTransaction(transaction.id, payload)
       } else {
-        await createTransaction({
+        await createTransaction(user!.id, {
           ...payload,
           origem: 'dashboard',
         })
       }
+      queryClient.invalidateQueries({ queryKey: ['transactions'] })
       onClose()
     } catch (error: any) {
       console.error('Full error:', error)
@@ -97,7 +95,8 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
 
     setIsDeleting(true)
     try {
-      await removeTransaction({ id: transaction._id })
+      await deleteTransaction(transaction.id)
+      queryClient.invalidateQueries({ queryKey: ['transactions'] })
       onClose()
     } catch (error) {
       alert('Erro ao excluir')

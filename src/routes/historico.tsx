@@ -1,11 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { convexQuery } from '@convex-dev/react-query'
-import { api } from '../../convex/_generated/api'
 import { useState, useMemo } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { AuthGuard } from '../components/AuthGuard'
+import { AuthGuard, useAuth } from '../components/AuthGuard'
 import { TransactionModal } from '../components/TransactionModal'
+import { getTransactions } from '../lib/queries'
 
 export const Route = createFileRoute('/historico')({
   component: () => (
@@ -16,7 +15,12 @@ export const Route = createFileRoute('/historico')({
 })
 
 function HistoricoPage() {
-  const { data: transactions } = useSuspenseQuery(convexQuery(api.transactions.list, {}))
+  const { user } = useAuth()
+  const { data: transactions } = useSuspenseQuery({
+    queryKey: ['transactions', user?.id],
+    queryFn: () => getTransactions(user!.id, 1000)
+  })
+  
   const [filter, setFilter] = useState<'all' | 'entrada' | 'saida'>('all')
   const [search, setSearch] = useState('')
   const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
@@ -28,8 +32,8 @@ function HistoricoPage() {
     const current = new Date().toISOString().slice(0, 7)
     months.add(current)
     
-    transactions?.forEach(t => {
-      months.add(t.data.slice(0, 7))
+    transactions?.forEach((t: any) => {
+      if (t.data) months.add(t.data.slice(0, 7))
     })
     
     return Array.from(months).sort((a, b) => a.localeCompare(b))
@@ -49,25 +53,25 @@ function HistoricoPage() {
   const prevMonth = availableMonths[selectedMonthIndex - 1]
   const nextMonth = availableMonths[selectedMonthIndex + 1]
 
-  const filteredTransactions = transactions?.filter(t => {
-    const matchesMonth = t.data.startsWith(selectedMonth)
+  const filteredTransactions = transactions?.filter((t: any) => {
+    const matchesMonth = t.data?.startsWith(selectedMonth)
     const matchesFilter = filter === 'all' || t.tipo === filter
     const matchesSearch = (t.descricao || '').toLowerCase().includes(search.toLowerCase())
     return matchesMonth && matchesFilter && matchesSearch
   })
 
   const income = filteredTransactions
-    ?.filter(t => t.tipo === 'entrada')
-    .reduce((acc, t) => acc + t.valor, 0) || 0
+    ?.filter((t: any) => t.tipo === 'entrada')
+    .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
   
   const expenses = filteredTransactions
-    ?.filter(t => t.tipo === 'saida')
-    .reduce((acc, t) => acc + t.valor, 0) || 0
+    ?.filter((t: any) => t.tipo === 'saida')
+    .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
 
   const balance = income - expenses
 
   // Group by date
-  const grouped = filteredTransactions?.reduce((acc: any, t) => {
+  const grouped = filteredTransactions?.reduce((acc: any, t: any) => {
     const date = t.data
     if (!acc[date]) acc[date] = []
     acc[date].push(t)

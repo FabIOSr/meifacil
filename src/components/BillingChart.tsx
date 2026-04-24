@@ -36,10 +36,10 @@ export function BillingChart({ transactions }: BillingChartProps) {
     // Fill with transaction data
     transactions.forEach((t) => {
       if (t.tipo === 'entrada') {
-        const tMonth = t.data.slice(0, 7)
+        const tMonth = t.data?.slice(0, 7)
         const monthData = months.find((m) => m.monthKey === tMonth)
         if (monthData) {
-          monthData.total += t.valor
+          monthData.total += Number(t.valor)
         }
       }
     })

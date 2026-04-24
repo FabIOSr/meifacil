@@ -1,13 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { convexQuery } from '@convex-dev/react-query'
-import { api } from '../../convex/_generated/api'
 import { useState, useMemo } from 'react'
 import { AuthGuard, useAuth } from '../components/AuthGuard'
 import { TransactionModal } from '../components/TransactionModal'
 import { BillingChart } from '../components/BillingChart'
 import { FileDown, Lock, ChevronLeft, ChevronRight } from 'lucide-react'
 import { generateMonthlyReport } from '../lib/pdf'
+import { getTransactions } from '../lib/queries'
 
 export const Route = createFileRoute('/dashboard')({
   component: () => (
@@ -18,10 +17,13 @@ export const Route = createFileRoute('/dashboard')({
 })
 
 function DashboardPage() {
-  const { profile } = useAuth()
+  const { profile, user } = useAuth()
   
-  // Fetch real transactions from Convex
-  const { data: transactions } = useSuspenseQuery(convexQuery(api.transactions.list, { limit: 100 }))
+  // Fetch real transactions from Supabase
+  const { data: transactions } = useSuspenseQuery({
+    queryKey: ['transactions', user?.id],
+    queryFn: () => getTransactions(user!.id, 100)
+  })
   
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [initialType, setInitialType] = useState<'entrada' | 'saida'>('entrada')
@@ -32,8 +34,8 @@ function DashboardPage() {
     const current = new Date().toISOString().slice(0, 7)
     months.add(current)
     
-    transactions?.forEach(t => {
-      months.add(t.data.slice(0, 7))
+    transactions?.forEach((t: any) => {
+      if (t.data) months.add(t.data.slice(0, 7))
     })
     
     return Array.from(months).sort((a, b) => a.localeCompare(b))
@@ -55,23 +57,23 @@ function DashboardPage() {
 
   const income = transactions
     ?.filter((t: any) => {
-      const tMonth = t.data.slice(0, 7)
+      const tMonth = t.data?.slice(0, 7)
       return t.tipo === 'entrada' && tMonth === selectedMonth
     })
-    .reduce((acc: number, t: any) => acc + t.valor, 0) || 0
+    .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
   
   const expenses = transactions
     ?.filter((t: any) => {
-      const tMonth = t.data.slice(0, 7)
+      const tMonth = t.data?.slice(0, 7)
       return t.tipo === 'saida' && tMonth === selectedMonth
     })
-    .reduce((acc: number, t: any) => acc + t.valor, 0) || 0
+    .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
 
   const balance = income - expenses
-  const annualLimit = profile?.faturamento_limite || 81000
+  const annualLimit = Number(profile?.faturamento_limite) || 81000
   const limitUsed = transactions
     ?.filter((t: any) => t.tipo === 'entrada')
-    .reduce((acc: number, t: any) => acc + t.valor, 0) || 0
+    .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
   const limitRemaining = annualLimit - limitUsed
   const limitPercentage = (limitUsed / annualLimit) * 100
 
@@ -82,7 +84,7 @@ function DashboardPage() {
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
   
   const dasDueSoon = diffDays <= 7 && diffDays >= 0
-  const dasAmount = profile?.tipo_atividade === 'comercio' ? 76.90 : 80.90
+  const dasAmount = profile?.tipo_activity === 'comercio' ? 76.90 : 80.90
 
   return (
     <div className="flex flex-col min-h-screen bg-brand-off-white max-w-[420px] mx-auto pb-24">
@@ -252,7 +254,7 @@ function DashboardPage() {
               </div>
             ) : (
               transactions?.slice(0, 5).map((t: any) => (
-                <div key={t._id} className="p-4 flex items-center gap-4">
+                <div key={t.id} className="p-4 flex items-center gap-4">
                   <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold ${t.tipo === 'entrada' ? 'bg-green-50 text-brand-green' : 'bg-red-50 text-brand-coral'}`}>
                     {t.tipo === 'entrada' ? '↑' : '↓'}
                   </div>
@@ -261,7 +263,7 @@ function DashboardPage() {
                     <p className="text-[10px] text-gray-400 font-medium uppercase tracking-tight">{t.data}</p>
                   </div>
                   <p className={`text-sm font-bold whitespace-nowrap ${t.tipo === 'entrada' ? 'text-brand-green' : 'text-brand-coral'}`}>
-                    {t.tipo === 'entrada' ? '+' : '-'} R$ {t.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    {t.tipo === 'entrada' ? '+' : '-'} R$ {Number(t.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
               ))

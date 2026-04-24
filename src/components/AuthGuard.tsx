@@ -1,17 +1,14 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useLocation } from '@tanstack/react-router'
-import { useConvexAuth } from 'convex/react'
-import { useSuspenseQuery } from '@tanstack/react-query'
-import { convexQuery } from '@convex-dev/react-query'
-import { api } from '../../convex/_generated/api'
-import { useAuthActions } from "@convex-dev/auth/react";
+import { supabase } from '../lib/supabase'
+import { User } from '@supabase/supabase-js'
 
 /**
- * AuthGuard using Convex (Primary backend for this environment)
+ * AuthGuard using Supabase (Switching from Convex as requested)
  */
 
 interface AuthContextType {
-  user: any
+  user: User | null
   profile: any
   loading: boolean
   refreshProfile: () => Promise<void>
@@ -29,59 +26,97 @@ export const useAuth = () => {
 }
 
 export function AuthGuard({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
-  const { isAuthenticated, isLoading: authLoading } = useConvexAuth()
-  
-  if (authLoading) {
+
+  useEffect(() => {
+    // Check active session
+    const checkUser = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      setUser(session?.user ?? null)
+      
+      if (session?.user) {
+        await fetchProfile(session.user.id)
+      }
+      setLoading(false)
+    }
+
+    checkUser()
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      setUser(session?.user ?? null)
+      if (session?.user) {
+        await fetchProfile(session.user.id)
+      } else {
+        setProfile(null)
+      }
+      setLoading(false)
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  const fetchProfile = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single()
+    
+    if (error && error.code !== 'PGRST116') {
+      console.error('Error fetching profile:', error)
+    } else {
+      setProfile(data)
+    }
+  }
+
+  const refreshProfile = async () => {
+    if (user) await fetchProfile(user.id)
+  }
+
+  const logout = async () => {
+    await supabase.auth.signOut()
+    navigate({ to: '/', replace: true })
+  }
+
+  if (loading) {
     return <LoadingScreen />
   }
 
-  if (!isAuthenticated) {
+  if (!user) {
     navigate({ to: '/', replace: true })
     return null
   }
 
-  return <AuthenticatedGuard>{children}</AuthenticatedGuard>
-}
-
-function AuthenticatedGuard({ children }: { children: ReactNode }) {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { data: profileData } = useSuspenseQuery(convexQuery(api.users.current, {}))
-  const profile = profileData as any
-  const { signOut } = useAuthActions();
-  
-  useEffect(() => {
-    const checkOnboarding = async () => {
-      if (profile && !profile.onboardingCompleted && location.pathname !== '/onboarding') {
-        navigate({ 
-          to: '/onboarding', 
-          replace: true,
-          state: {
-            step: profile.onboarding_step || 0,
-            nome: profile.name || null,
-            atividade: profile.activity || null
-          } as any
-        })
-      }
-    }
-    checkOnboarding()
-  }, [profile, navigate, location.pathname])
-
-  const refreshProfile = async () => {
-    // Convex queries are real-time
-  }
-
-  const logout = async () => {
-    await signOut()
-    navigate({ to: '/', replace: true })
-  }
-
   return (
-    <AuthContext.Provider value={{ user: profile, profile, loading: false, refreshProfile, logout }}>
-      {children}
+    <AuthContext.Provider value={{ user, profile, loading, refreshProfile, logout }}>
+      <AuthenticatedGuard profile={profile}>{children}</AuthenticatedGuard>
     </AuthContext.Provider>
   )
+}
+
+function AuthenticatedGuard({ children, profile }: { children: ReactNode, profile: any }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  
+  useEffect(() => {
+    if (profile && !profile.onboarding_completo && location.pathname !== '/onboarding') {
+      navigate({ 
+        to: '/onboarding', 
+        replace: true,
+        state: {
+          step: profile.onboarding_step || 0,
+          nome: profile.nome || null,
+          atividade: profile.atividade || null
+        } as any
+      })
+    }
+  }, [profile, navigate, location.pathname])
+
+  return <>{children}</>
 }
 
 function LoadingScreen() {

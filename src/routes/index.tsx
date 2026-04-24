@@ -1,12 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, Suspense } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Mail, ArrowRight } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { useAuthActions } from "@convex-dev/auth/react";
-import { Authenticated, Unauthenticated } from "convex/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { convexQuery } from "@convex-dev/react-query";
-import { api } from "../../convex/_generated/api";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
@@ -23,46 +18,77 @@ export const Route = createFileRoute("/")({
 });
 
 function LandingPage() {
-  return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen bg-[#FDFCF6]"><Loader2 className="w-8 h-8 animate-spin text-brand-green" /></div>}>
-      <Unauthenticated>
-        <LoginPage />
-      </Unauthenticated>
-      <Authenticated>
-        <AuthenticatedHome />
-      </Authenticated>
-    </Suspense>
-  );
-}
-
-function AuthenticatedHome() {
-  const navigate = useNavigate();
-  const { data: user } = useSuspenseQuery(convexQuery(api.users.current, {}));
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) {
-      if (!user.onboardingCompleted) {
-        navigate({ to: '/onboarding' });
-      } else {
-        navigate({ to: '/dashboard' });
-      }
-    }
-  }, [user, navigate]);
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
 
-  if (user === null) {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-[#FDFCF6] p-6 text-center">
-        <div className="w-16 h-16 bg-brand-green rounded-2xl flex items-center justify-center text-white text-3xl font-serif font-bold mb-6">M</div>
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Sincronizando conta...</h2>
-        <p className="text-sm text-gray-500 mb-8">Estamos preparando seu painel. Isso deve levar apenas um momento.</p>
-        <Loader2 className="w-6 h-6 animate-spin text-brand-green" />
+      <div className="flex items-center justify-center min-h-screen bg-[#FDFCF6]">
+        <Loader2 className="w-8 h-8 animate-spin text-brand-green" />
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-[#FDFCF6]">
-      <div className="animate-pulse text-brand-green font-serif text-xl">Carregando...</div>
+    <>
+      {user ? (
+        <AuthenticatedHome user={user} />
+      ) : (
+        <LoginPage />
+      )}
+    </>
+  );
+}
+
+function AuthenticatedHome({ user }: { user: any }) {
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState<any>(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+      
+      setProfile(data);
+      setLoadingProfile(false);
+    };
+
+    fetchProfile();
+  }, [user]);
+
+  useEffect(() => {
+    if (!loadingProfile) {
+      if (!profile || !profile.onboarding_completo) {
+        navigate({ to: '/onboarding' });
+      } else {
+        navigate({ to: '/dashboard' });
+      }
+    }
+  }, [profile, loadingProfile, navigate]);
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-[#FDFCF6] p-6 text-center">
+      <div className="w-16 h-16 bg-brand-green rounded-2xl flex items-center justify-center text-white text-3xl font-serif font-bold mb-6">M</div>
+      <h2 className="text-xl font-bold text-gray-900 mb-2">Sincronizando conta...</h2>
+      <p className="text-sm text-gray-500 mb-8">Estamos preparando seu painel. Isso deve levar apenas um momento.</p>
+      <Loader2 className="w-6 h-6 animate-spin text-brand-green" />
     </div>
   );
 }
@@ -109,7 +135,6 @@ function maskBrazilPhone(value: string) {
 }
 
 function LoginPage() {
-  const { signIn } = useAuthActions();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -144,7 +169,7 @@ function LoginPage() {
         email: emailSintetico,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: window.location.origin + "/dashboard",
+          emailRedirectTo: window.location.origin + "/",
         },
       });
 
@@ -160,7 +185,12 @@ function LoginPage() {
   const handleGoogleLogin = async () => {
     setAuthError("");
     try {
-      await signIn("google");
+      await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + "/"
+        }
+      });
     } catch (error: any) {
       setAuthError(error.message);
     }
@@ -180,19 +210,27 @@ function LoginPage() {
 
     try {
       setIsEmailLoading(true);
-      const formData = new FormData();
-      formData.append("email", email.trim());
-      formData.append("password", password);
-      formData.append("flow", emailMode === "signup" ? "signUp" : "signIn");
       
-      await signIn("password", formData);
+      if (emailMode === 'signup') {
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password: password,
+          options: {
+            emailRedirectTo: window.location.origin + "/"
+          }
+        });
+        if (error) throw error;
+        setAuthInfo("Conta criada! Verifique seu e-mail ou entre agora.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password: password,
+        });
+        if (error) throw error;
+      }
     } catch (error: any) {
       console.error("Auth error:", error);
-      setAuthError(
-        emailMode === "signup"
-          ? "Não foi possível criar sua conta. E-mail já pode estar em uso ou senha muito curta."
-          : "Não foi possível entrar. Verifique seu e-mail e senha.",
-      );
+      setAuthError(error.message || "Erro na autenticação.");
     } finally {
       setIsEmailLoading(false);
     }

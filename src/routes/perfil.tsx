@@ -1,8 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { AuthGuard, useAuth } from '../components/AuthGuard'
-import { useMutation } from 'convex/react'
-import { api } from '../../convex/_generated/api'
 import { useState, useEffect } from 'react'
+import { updateProfile } from '../lib/queries'
 import { 
   Check, 
   ShieldCheck, 
@@ -50,8 +49,7 @@ function Modal({ isOpen, onClose, title, subtitle, children }: { isOpen: boolean
 }
 
 function PerfilPage() {
-  const { profile, logout } = useAuth()
-  const updateProfile = useMutation(api.users.updateProfile)
+  const { profile, user, logout, refreshProfile } = useAuth()
   const [isUpgrading, setIsUpgrading] = useState(false)
   
   // Modals state
@@ -70,13 +68,13 @@ function PerfilPage() {
 
   useEffect(() => {
     if (profile) {
-      setNome(profile.nome || profile.name || '')
+      setNome(profile.nome || '')
       setAtividade(profile.atividade || '')
       setMeiDesde(profile.mei_desde || '')
       setCnpj(profile.cnpj || '')
       setTipoAtividade(profile.tipo_atividade || '')
       setDasVencimento(profile.dia_vencimento_das || 20)
-      setWhatsapp(profile.whatsapp || profile.phone || '')
+      setWhatsapp(profile.whatsapp || '')
     }
   }, [profile])
 
@@ -84,7 +82,8 @@ function PerfilPage() {
     setIsUpgrading(true)
     await new Promise(resolve => setTimeout(resolve, 2000))
     try {
-      await updateProfile({ plano: 'pro' })
+      await updateProfile(user!.id, { plano: 'pro' })
+      await refreshProfile()
       alert('Parabéns! Agora você é Pro ✨')
     } catch (e) {
       alert('Erro ao atualizar plano')
@@ -95,7 +94,8 @@ function PerfilPage() {
 
   const handleSaveProfile = async () => {
     try {
-      await updateProfile({ nome, atividade, mei_desde: meiDesde })
+      await updateProfile(user!.id, { nome, atividade, mei_desde: meiDesde })
+      await refreshProfile()
       setIsProfileModalOpen(false)
     } catch (e) {
       alert('Erro ao salvar')
@@ -104,7 +104,8 @@ function PerfilPage() {
 
   const handleSaveMeiData = async () => {
     try {
-      await updateProfile({ cnpj, tipo_atividade: tipoAtividade, dia_vencimento_das: dasVencimento })
+      await updateProfile(user!.id, { cnpj, tipo_atividade: tipoAtividade, dia_vencimento_das: dasVencimento })
+      await refreshProfile()
       setIsMeiModalOpen(false)
     } catch (e) {
       alert('Erro ao salvar')
@@ -113,7 +114,8 @@ function PerfilPage() {
 
   const handleSaveWhatsApp = async () => {
     try {
-      await updateProfile({ whatsapp })
+      await updateProfile(user!.id, { whatsapp })
+      await refreshProfile()
       setIsWhatsAppModalOpen(false)
     } catch (e) {
       alert('Erro ao salvar')
@@ -124,7 +126,8 @@ function PerfilPage() {
     // Current value, default to true if undefined
     const currentValue = profile?.[field] !== false
     try {
-      await updateProfile({ [field]: !currentValue })
+      await updateProfile(user!.id, { [field]: !currentValue })
+      await refreshProfile()
     } catch (e) {
       console.error('Error toggling notification:', e)
     }
