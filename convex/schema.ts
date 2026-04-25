@@ -1,1 +1,3 @@
-import { defineSchema } from "convex/server";\n\nexport default defineSchema({});
+import { defineSchema } from "convex/server";
+
+export default defineSchema({});
