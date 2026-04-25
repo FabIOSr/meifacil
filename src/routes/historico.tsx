@@ -92,6 +92,19 @@ function HistoricoPage() {
     setIsModalOpen(true)
   }
 
+  const getDisplayTime = (t: any) => {
+    if (!t) return null
+    if (t.hora && t.hora !== '00:00') return t.hora
+    
+    if (t.created_at && t.data) {
+      const createdDate = new Date(t.created_at).toISOString().split('T')[0]
+      if (createdDate === t.data) {
+        return new Date(t.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      }
+    }
+    return null
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-[#FDFCF6] max-w-[420px] mx-auto pb-24">
       {/* Header */}
@@ -223,7 +236,9 @@ function HistoricoPage() {
                       <p className={`text-sm font-bold whitespace-nowrap ${t.tipo === 'entrada' ? 'text-brand-green' : 'text-brand-coral'}`}>
                          R$ {t.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </p>
-                      <p className="text-[10px] text-gray-300 font-medium tracking-tight">14:30</p>
+                      {getDisplayTime(t) && (
+                        <p className="text-[10px] text-gray-300 font-medium tracking-tight">{getDisplayTime(t)}</p>
+                      )}
                     </div>
                   </div>
                 ))}
