@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, useLocation } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAuth } from '../components/AuthGuard'
 import { CheckCircle2 } from 'lucide-react'
 import { updateProfile } from '../lib/queries'
@@ -20,8 +20,15 @@ function OnboardingRoute() {
 function OnboardingPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { profile, user, refreshProfile } = useAuth()
+  const { profile, user, refreshProfile, loading } = useAuth()
   
+  // Prevent re-entering onboarding if already complete
+  useEffect(() => {
+    if (!loading && profile?.onboarding_completo) {
+      navigate({ to: '/dashboard', replace: true })
+    }
+  }, [profile, loading, navigate])
+
   // Read state from AuthGuard or profile
   const { 
     step: stateStep = 0, 
