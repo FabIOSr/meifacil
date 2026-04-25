@@ -39,6 +39,8 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     const checkUser = async () => {
       console.log('AuthGuard: Checking session...')
       try {
+        // Use a small delay to avoid race conditions with lock acquisition on mount
+        await new Promise(resolve => setTimeout(resolve, 50))
         const { data: { session }, error } = await supabase.auth.getSession()
         
         if (!mounted) return

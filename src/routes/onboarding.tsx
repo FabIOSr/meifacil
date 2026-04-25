@@ -37,6 +37,7 @@ function OnboardingPage() {
   const [isFinishing, setIsFinishing] = useState(false)
   const [formData, setFormData] = useState({
     name: initialNome || '',
+    whatsapp: profile?.whatsapp || '',
     activity: initialAtividade || '',
     cnpj: profile?.cnpj || '',
     activityType: profile?.tipo_atividade || 'servico',
@@ -49,8 +50,16 @@ function OnboardingPage() {
   const handleNext = async () => {
     try {
       if (currentStep === 0) {
-        // Save Name
-        await updateProfile(user!.id, { nome: formData.name, onboarding_step: 1 })
+        // Save Name and WhatsApp
+        if (!formData.name.trim() || !formData.whatsapp.trim()) {
+          alert("Por favor, preencha seu nome e WhatsApp.")
+          return
+        }
+        await updateProfile(user!.id, { 
+          nome: formData.name, 
+          whatsapp: formData.whatsapp,
+          onboarding_step: 1 
+        })
         await refreshProfile()
         setCurrentStep(1)
       } else if (currentStep === 1) {
@@ -122,10 +131,24 @@ function OnboardingPage() {
             
             <div className="space-y-4">
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Qual é o seu WhatsApp?</label>
+                <div className="space-y-2">
+                  <input
+                    type="tel"
+                    value={formData.whatsapp}
+                    onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
+                    placeholder="Ex: 11999998888"
+                    className={`w-full px-4 py-3 rounded-xl border border-gray-200 bg-white focus:border-brand-green focus:ring-1 focus:ring-brand-green outline-none transition-all`}
+                  />
+                  <p className="text-[10px] text-gray-400">Somente números com DDD. Essencial para o assistente.</p>
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Qual é o seu nome?</label>
                 <div className="space-y-2">
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Ex: Sandra"
