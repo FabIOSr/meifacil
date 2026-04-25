@@ -1,21 +1,27 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useState, useMemo } from 'react'
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, Lock as LucideLock } from 'lucide-react'
 import { AuthGuard, useAuth } from '../components/AuthGuard'
 import { TransactionModal } from '../components/TransactionModal'
 import { getTransactions } from '../lib/queries'
 
 export const Route = createFileRoute('/historico')({
-  component: () => (
+  component: HistoricoRoute,
+})
+
+function HistoricoRoute() {
+  return (
     <AuthGuard>
       <HistoricoPage />
     </AuthGuard>
-  ),
-})
+  )
+}
 
 function HistoricoPage() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
+  const isPro = profile?.plano === 'pro'
+
   const { data: transactions } = useSuspenseQuery({
     queryKey: ['transactions', user?.id],
     queryFn: () => getTransactions(user!.id, 1000)
@@ -25,19 +31,22 @@ function HistoricoPage() {
   const [search, setSearch] = useState('')
   const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  
+
+  const allTransactions = transactions || []
+  const limitedTransactions = isPro ? allTransactions : allTransactions.slice(0, 30)
+
   // Month selection state
   const availableMonths = useMemo(() => {
     const months = new Set<string>()
     const current = new Date().toISOString().slice(0, 7)
     months.add(current)
     
-    transactions?.forEach((t: any) => {
+    limitedTransactions?.forEach((t: any) => {
       if (t.data) months.add(t.data.slice(0, 7))
     })
     
     return Array.from(months).sort((a, b) => a.localeCompare(b))
-  }, [transactions])
+  }, [limitedTransactions])
 
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(availableMonths.length - 1)
   const selectedMonth = availableMonths[selectedMonthIndex]
@@ -53,7 +62,7 @@ function HistoricoPage() {
   const prevMonth = availableMonths[selectedMonthIndex - 1]
   const nextMonth = availableMonths[selectedMonthIndex + 1]
 
-  const filteredTransactions = transactions?.filter((t: any) => {
+  const filteredTransactions = limitedTransactions?.filter((t: any) => {
     const matchesMonth = t.data?.startsWith(selectedMonth)
     const matchesFilter = filter === 'all' || t.tipo === filter
     const matchesSearch = (t.descricao || '').toLowerCase().includes(search.toLowerCase())
@@ -197,7 +206,7 @@ function HistoricoPage() {
               <div className="bg-white rounded-3xl shadow-sm overflow-hidden divide-y divide-gray-50 border border-gray-50">
                 {items.map((t: any) => (
                   <div 
-                    key={t._id} 
+                    key={t.id} 
                     onClick={() => handleEdit(t)}
                     className="p-4 flex items-center gap-4 active:bg-gray-50 transition-colors cursor-pointer"
                   >
@@ -223,7 +232,20 @@ function HistoricoPage() {
           ))
         )}
         
-        {filteredTransactions && filteredTransactions.length > 0 && (
+        {!isPro && allTransactions.length > 30 && (
+          <div className="bg-gradient-to-b from-transparent to-brand-off-white pt-10 pb-6 text-center -mt-10 relative z-10">
+            <div className="bg-white p-6 rounded-3xl shadow-lg border border-amber-100 mx-4">
+              <div className="w-10 h-10 bg-amber-50 rounded-2xl flex items-center justify-center text-brand-amber mx-auto mb-3">
+                <LucideLock className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-bold text-gray-900 mb-1">Limite do Plano Gratuito</p>
+              <p className="text-[10px] text-gray-500 mb-4">Você possui mais {allTransactions.length - 30} lançamentos ocultos. Assine o PRO para histórico ilimitado.</p>
+              <Link to="/assinatura" className="inline-block bg-brand-green text-white px-8 py-3 rounded-2xl font-bold text-xs shadow-md shadow-green-100">Ver Planos PRO</Link>
+            </div>
+          </div>
+        )}
+        
+        {isPro && filteredTransactions && filteredTransactions.length > 0 && (
           <button className="w-full py-6 text-brand-green font-bold text-sm">Carregar mais</button>
         )}
       </div>

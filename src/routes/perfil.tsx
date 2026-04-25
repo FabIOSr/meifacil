@@ -17,16 +17,20 @@ import {
   ChevronLeft,
   Headset,
   FileText,
-  Lock
+  Lock as LucideLock
 } from 'lucide-react'
 
 export const Route = createFileRoute('/perfil')({
-  component: () => (
+  component: PerfilRoute,
+})
+
+function PerfilRoute() {
+  return (
     <AuthGuard>
       <PerfilPage />
     </AuthGuard>
-  ),
-})
+  )
+}
 
 function Modal({ isOpen, onClose, title, subtitle, children }: { isOpen: boolean, onClose: () => void, title: string, subtitle?: string, children: React.ReactNode }) {
   if (!isOpen) return null
@@ -94,7 +98,7 @@ function PerfilPage() {
 
   const handleSaveProfile = async () => {
     try {
-      await updateProfile(user!.id, { nome, atividade, mei_desde: meiDesde })
+      await updateProfile(user!.id, { nome, atividade })
       await refreshProfile()
       setIsProfileModalOpen(false)
     } catch (e) {
@@ -104,7 +108,12 @@ function PerfilPage() {
 
   const handleSaveMeiData = async () => {
     try {
-      await updateProfile(user!.id, { cnpj, tipo_atividade: tipoAtividade, dia_vencimento_das: dasVencimento })
+      await updateProfile(user!.id, { 
+        cnpj, 
+        tipo_atividade: tipoAtividade, 
+        dia_vencimento_das: dasVencimento,
+        mei_desde: meiDesde 
+      })
       await refreshProfile()
       setIsMeiModalOpen(false)
     } catch (e) {
@@ -152,9 +161,9 @@ function PerfilPage() {
               {profile?.image ? <img src={profile.image} alt="Avatar" className="w-full h-full object-cover" /> : (profile?.nome?.[0] || 'S')}
             </div>
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-[#1A1A1A] truncate">{profile?.nome || profile?.name || 'Empreendedor'}</h2>
+              <h2 className="text-xl font-bold text-[#1A1A1A] truncate">{profile?.nome || 'Empreendedor'}</h2>
               <p className="text-sm text-gray-500 font-medium">
-                {profile?.atividade || 'Profissão'} • MEI desde {profile?.mei_desde || '2021'}
+                {profile?.atividade || 'Configure seu perfil'}
               </p>
             </div>
           </div>
@@ -181,7 +190,11 @@ function PerfilPage() {
                 <span className="px-2 py-0.5 bg-brand-amber/10 text-[8px] font-bold text-brand-amber rounded-full uppercase tracking-wider border border-brand-amber/20">Ativo</span>
               </div>
               <p className="text-[11px] text-gray-400 mt-0.5">Acesso ilimitado a relatórios e suporte IA</p>
-              <p className="text-[10px] text-brand-green font-bold mt-1 uppercase tracking-tight">Próxima renovação: 20/12/2025</p>
+              {profile?.pro_ate && (
+                <p className="text-[10px] text-brand-green font-bold mt-1 uppercase tracking-tight">
+                  Próxima renovação: {new Date(profile.pro_ate).toLocaleDateString('pt-BR')}
+                </p>
+              )}
             </div>
           </div>
         ) : (
@@ -191,13 +204,12 @@ function PerfilPage() {
               <p className="text-xs text-gray-500">30 registros/mês</p>
               <p className="text-[11px] text-gray-400 mt-2">Pro por R$ 19/mês — relatório PDF, histórico ilimitado e mais</p>
             </div>
-            <button 
-              onClick={handleUpgrade}
-              disabled={isUpgrading}
+            <Link 
+              to="/assinatura"
               className="px-5 py-2.5 bg-brand-green text-white rounded-full text-sm font-bold shadow-md active:scale-95 transition-all flex items-center gap-1.5"
             >
-              {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Assinar Pro <ArrowRight className="w-4 h-4" /></>}
-            </button>
+              Assinar Pro <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         )}
 
@@ -211,12 +223,16 @@ function PerfilPage() {
               <span className="text-gray-400 italic">{profile?.cnpj || 'Não informado'}</span>
             </div>
             <div className="flex justify-between items-center text-sm">
+              <span className="text-gray-500 font-medium">MEI desde</span>
+              <span className="text-gray-900 font-bold">{profile?.mei_desde || 'Não informado'}</span>
+            </div>
+            <div className="flex justify-between items-center text-sm">
               <span className="text-gray-500 font-medium">Atividade</span>
               <span className="text-gray-900 font-bold">{profile?.tipo_atividade || 'Prestador de serviços'}</span>
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-500 font-medium">Limite anual</span>
-              <span className="text-gray-900 font-bold">R$ 81.000</span>
+              <span className="text-gray-900 font-bold">R$ {Number(profile?.faturamento_limite || 81000).toLocaleString('pt-BR')}</span>
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-500 font-medium">Vencimento DAS</span>
@@ -234,26 +250,32 @@ function PerfilPage() {
 
         {/* 4. WhatsApp Card */}
         <div className="bg-white rounded-[24px] p-6 shadow-sm border border-gray-100/50 space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-brand-green">
-                <MessageSquare className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-gray-900">{profile?.whatsapp || profile?.phone || '(11) 98765-4321'}</p>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <Check className="w-3 h-3 text-brand-green" />
-                  <span className="text-[10px] text-brand-green font-bold uppercase tracking-widest">Conectado</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-brand-green">
+                  <MessageSquare className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-gray-900">{profile?.whatsapp || 'Não conectado'}</p>
+                  <div className="flex items-center gap-1 mt-0.5">
+                    {profile?.whatsapp ? (
+                      <>
+                        <Check className="w-3 h-3 text-brand-green" />
+                        <span className="text-[10px] text-brand-green font-bold uppercase tracking-widest">Conectado</span>
+                      </>
+                    ) : (
+                      <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Aguardando</span>
+                    )}
+                  </div>
                 </div>
               </div>
+              <button 
+                onClick={() => setIsWhatsAppModalOpen(true)}
+                className="text-xs font-bold text-brand-green"
+              >
+                Trocar número
+              </button>
             </div>
-            <button 
-              onClick={() => setIsWhatsAppModalOpen(true)}
-              className="text-xs font-bold text-brand-green"
-            >
-              Trocar número
-            </button>
-          </div>
           
           <Link to="/whatsapp" className="block text-center text-xs font-bold text-gray-500 hover:text-brand-green transition-colors">
             Abrir página do WhatsApp →
@@ -284,7 +306,7 @@ function PerfilPage() {
                   <p className={`text-sm font-bold ${profile?.plano === 'pro' ? 'text-gray-900' : 'text-gray-400'}`}>Resumo semanal</p>
                   {profile?.plano !== 'pro' && (
                     <span className="flex items-center gap-0.5 px-1.5 py-0.5 bg-green-50 text-[8px] font-bold text-brand-green rounded-md uppercase tracking-tight border border-brand-green/10">
-                      <Lock className="w-2 h-2" /> Pro
+                      <LucideLock className="w-2 h-2" /> Pro
                     </span>
                   )}
                 </div>
@@ -305,7 +327,7 @@ function PerfilPage() {
                   <p className={`text-sm font-bold ${profile?.plano === 'pro' ? 'text-gray-900' : 'text-gray-400'}`}>Alerta de limite MEI</p>
                   {profile?.plano !== 'pro' && (
                     <span className="flex items-center gap-0.5 px-1.5 py-0.5 bg-green-50 text-[8px] font-bold text-brand-green rounded-md uppercase tracking-tight border border-brand-green/10">
-                      <Lock className="w-2 h-2" /> Pro
+                      <LucideLock className="w-2 h-2" /> Pro
                     </span>
                   )}
                 </div>
@@ -395,15 +417,6 @@ function PerfilPage() {
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm font-medium outline-none focus:bg-white focus:border-brand-green/30"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">MEI desde (Ano)</label>
-            <input 
-              value={meiDesde}
-              onChange={(e) => setMeiDesde(e.target.value)}
-              placeholder="2021"
-              className="w-full bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm font-medium outline-none focus:bg-white focus:border-brand-green/30"
-            />
-          </div>
           <div className="flex gap-3 pt-4">
             <button onClick={() => setIsProfileModalOpen(false)} className="flex-1 py-4 rounded-2xl font-bold text-gray-500 bg-gray-50">Cancelar</button>
             <button onClick={handleSaveProfile} className="flex-1 py-4 bg-brand-green text-white rounded-2xl font-bold shadow-lg shadow-green-100 active:scale-95 transition-all">Salvar</button>
@@ -427,6 +440,16 @@ function PerfilPage() {
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm font-medium outline-none focus:bg-white focus:border-brand-green/30"
             />
             <p className="text-[10px] text-gray-400 ml-1">Deixe em branco se ainda não tem CNPJ.</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">MEI desde (Ano)</label>
+            <input 
+              value={meiDesde}
+              onChange={(e) => setMeiDesde(e.target.value)}
+              placeholder="2021"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm font-medium outline-none focus:bg-white focus:border-brand-green/30"
+            />
           </div>
 
           <div className="space-y-2">

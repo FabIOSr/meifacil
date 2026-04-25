@@ -17,12 +17,16 @@ import {
 } from 'lucide-react'
 
 export const Route = createFileRoute('/whatsapp')({
-  component: () => (
+  component: WhatsAppRoute,
+})
+
+function WhatsAppRoute() {
+  return (
     <AuthGuard>
       <WhatsAppPage />
     </AuthGuard>
-  ),
-})
+  )
+}
 
 function WhatsAppPage() {
   const { profile } = useAuth()
@@ -55,7 +59,7 @@ function WhatsAppPage() {
             </div>
             <div>
               <h3 className="font-bold text-[#1A1A1A] text-sm">Assistente conectado</h3>
-              <p className="text-xs text-gray-500 font-medium">{profile?.whatsapp || profile?.phone || '(11) 98765-4321'}</p>
+              <p className="text-xs text-gray-500 font-medium">{profile?.whatsapp || 'Número não configurado'}</p>
             </div>
           </div>
           <div className="px-3 py-1 bg-brand-green/10 text-brand-green rounded-full flex items-center gap-1.5 border border-brand-green/20">

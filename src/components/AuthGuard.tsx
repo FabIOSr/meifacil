@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useLocation } from '@tanstack/react-router'
 import { supabase } from '../lib/supabase'
-import { User } from '@supabase/supabase-js'
+import type { User } from '@supabase/supabase-js'
 
 /**
  * AuthGuard using Supabase (Switching from Convex as requested)
@@ -32,44 +32,135 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
 
   useEffect(() => {
+    let mounted = true
+    let authSubscription: any = null
+
     // Check active session
     const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      setUser(session?.user ?? null)
-      
-      if (session?.user) {
-        await fetchProfile(session.user.id)
+      console.log('AuthGuard: Checking session...')
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        
+        if (!mounted) return
+
+        if (error) {
+          console.error('AuthGuard: getSession error:', error)
+          setLoading(false)
+          return
+        }
+        
+        if (session?.user) {
+          setUser(session.user)
+          await fetchProfile(session.user.id)
+        } else {
+          setLoading(false)
+        }
+      } catch (e) {
+        console.error('AuthGuard: unexpected error during checkUser', e)
+        if (mounted) setLoading(false)
       }
-      setLoading(false)
     }
 
     checkUser()
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        await fetchProfile(session.user.id)
-      } else {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!mounted) return
+      
+      console.log('AuthGuard: Auth state changed:', event, session?.user?.email)
+      
+      if (event === 'SIGNED_OUT') {
+        setUser(null)
         setProfile(null)
+        setLoading(false)
+        return
       }
-      setLoading(false)
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        if (session?.user) {
+          setUser(session.user)
+          await fetchProfile(session.user.id)
+        }
+      }
     })
 
-    return () => subscription.unsubscribe()
+    authSubscription = subscription
+
+    return () => {
+      mounted = false
+      if (authSubscription) authSubscription.unsubscribe()
+    }
   }, [])
 
   const fetchProfile = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single()
-    
-    if (error && error.code !== 'PGRST116') {
-      console.error('Error fetching profile:', error)
-    } else {
-      setProfile(data)
+    try {
+      // Fetch profile using maybeSingle to avoid 406 errors when not found
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle()
+      
+      // Fetch settings
+      const { data: configData } = await supabase
+        .from('configuracoes')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (!profileData) {
+        // Extract phone from synthetic email if present
+        let whatsapp = null
+        if (user?.email?.endsWith('@whatsapp.meifacil.internal')) {
+          whatsapp = user?.email?.split('@')[0]
+        }
+
+        // Create empty profile if not found
+        const { data: newProfile, error: createProfileError } = await supabase
+          .from('profiles')
+          .upsert({ id: userId, onboarding_completo: false, whatsapp })
+          .select()
+          .single()
+        
+        if (createProfileError) {
+          console.error('Error creating profile:', createProfileError)
+        }
+        
+        let finalConfig = configData
+        if (!configData) {
+          const { data: newConfig, error: createConfigError } = await supabase
+            .from('configuracoes')
+            .upsert({ user_id: userId, lembrete_das: true, lembrete_limite: true, resumo_semanal: true })
+            .select()
+            .single()
+            
+          if (createConfigError) {
+            console.error('Error creating config:', createConfigError)
+          } else {
+            finalConfig = newConfig
+          }
+        }
+
+        setProfile({ ...newProfile, ...finalConfig })
+      } else {
+        let finalConfig = configData
+        if (!configData) {
+          const { data: newConfig, error: createConfigError } = await supabase
+            .from('configuracoes')
+            .upsert({ user_id: userId, lembrete_das: true, lembrete_limite: true, resumo_semanal: true })
+            .select()
+            .single()
+          
+          if (!createConfigError) {
+            finalConfig = newConfig
+          }
+        }
+        setProfile({ ...profileData, ...finalConfig })
+      }
+    } catch (err) {
+      console.error('Unexpected error in fetchProfile:', err)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -82,13 +173,14 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     navigate({ to: '/', replace: true })
   }
 
-  if (loading) {
-    return <LoadingScreen />
-  }
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate({ to: '/', replace: true })
+    }
+  }, [loading, user, navigate])
 
-  if (!user) {
-    navigate({ to: '/', replace: true })
-    return null
+  if (loading || !user) {
+    return <LoadingScreen />
   }
 
   return (

@@ -1,0 +1,16 @@
+{
+  "name": "MEI Fácil",
+  "short_name": "MEIFacil",
+  "description": "Controle financeiro simples para microempreendedores via WhatsApp",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDFCF6",
+  "theme_color": "#2A9D54",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

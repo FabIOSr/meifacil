@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, Suspense } from "react";
-import { Loader2, Mail, ArrowRight } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Loader2, Mail, ArrowRight, ChevronLeft } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 export const Route = createFileRoute("/")({
@@ -144,10 +144,13 @@ function LoginPage() {
   const [authInfo, setAuthInfo] = useState("");
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [whatsAppSent, setWhatsAppSent] = useState(false);
+  const [otpToken, setOtpToken] = useState("");
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [showEmailLogin, setShowEmailLogin] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [emailMode, setEmailMode] = useState<"signin" | "signup">("signin");
+  const [showOtpInput, setShowOtpInput] = useState(false);
 
   const handleWhatsAppSubmit = async () => {
     const digits = phone.replace(/\D/g, "");
@@ -175,10 +178,40 @@ function LoginPage() {
 
       if (error) throw error;
       setWhatsAppSent(true);
+      setAuthInfo("Link enviado! Se o link não funcionar (localhost), você pode colar o código de 6 dígitos aqui:");
     } catch (error: any) {
       setPhoneError(error.message || "Não foi possível enviar o link");
     } finally {
       setIsSendingWhatsApp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setAuthError("");
+    setIsVerifyingOtp(true);
+    try {
+      const numero = phone.replace(/\D/g, "");
+      const emailSintetico = `${numero}@whatsapp.meifacil.internal`;
+      
+      const { error } = await supabase.auth.verifyOtp({
+        email: emailSintetico,
+        token: otpToken,
+        type: 'magiclink' // Or 'email' depending on Supabase version/config
+      });
+
+      if (error) {
+        // Try 'email' type if 'magiclink' fails
+        const { error: error2 } = await supabase.auth.verifyOtp({
+          email: emailSintetico,
+          token: otpToken,
+          type: 'email'
+        });
+        if (error2) throw error2;
+      }
+    } catch (error: any) {
+      setAuthError(error.message || "Código inválido");
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
@@ -220,7 +253,8 @@ function LoginPage() {
           }
         });
         if (error) throw error;
-        setAuthInfo("Conta criada! Verifique seu e-mail ou entre agora.");
+        setAuthInfo("Conta criada! Verifique seu e-mail e digite o código de 6 dígitos abaixo:");
+        setShowOtpInput(true);
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -233,6 +267,23 @@ function LoginPage() {
       setAuthError(error.message || "Erro na autenticação.");
     } finally {
       setIsEmailLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async () => {
+    setAuthError("");
+    setIsVerifyingOtp(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: otpToken,
+        type: emailMode === 'signup' ? 'signup' : 'magiclink'
+      });
+      if (error) throw error;
+    } catch (error: any) {
+      setAuthError(error.message || "Código inválido");
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
@@ -317,16 +368,40 @@ function LoginPage() {
                   )}
                 </button>
               ) : (
-                <div className="space-y-3 animate-in zoom-in-95 duration-300">
+                <div className="space-y-4 animate-in zoom-in-95 duration-300">
                   <div className="bg-green-50 border border-green-100 p-4 rounded-2xl text-brand-green text-sm">
                     <p className="font-bold flex items-center gap-2">✅ Link enviado! Verifique seu WhatsApp.</p>
                   </div>
-                  <div className="text-center space-y-1">
+                  
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Ou digite o código de 6 dígitos</label>
+                    <div className="flex gap-2">
+                      <input 
+                        type="text" 
+                        value={otpToken}
+                        onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="000000"
+                        className="flex-1 px-4 py-4 rounded-[20px] border border-gray-100 bg-white focus:border-brand-green/30 focus:ring-4 focus:ring-brand-green/5 outline-none transition-all font-bold text-center tracking-[0.5em] text-lg shadow-sm"
+                      />
+                      <button 
+                        onClick={handleVerifyOtp}
+                        disabled={otpToken.length !== 6 || isVerifyingOtp}
+                        className="bg-brand-green text-white px-6 rounded-[20px] font-bold disabled:opacity-50 transition-all active:scale-95"
+                      >
+                        {isVerifyingOtp ? <Loader2 className="w-5 h-5 animate-spin" /> : "Confirmar"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="text-center space-y-1 pt-2">
                     <button 
                       type="button"
                       onClick={() => {
                         setWhatsAppSent(false);
                         setPhone("");
+                        setOtpToken("");
+                        setAuthError("");
+                        setAuthInfo("");
                       }}
                       className="text-[11px] text-brand-green font-bold hover:underline"
                     >
@@ -414,7 +489,7 @@ function LoginPage() {
                           onClick={() => setShowReset(false)}
                           className="text-xs font-bold text-gray-400 hover:text-gray-600 flex items-center justify-center gap-2"
                         >
-                          ← Voltar para o login
+                          <ChevronLeft className="w-4 h-4" /> Voltar para o login
                         </button>
                       </div>
                     </form>
@@ -455,64 +530,96 @@ function LoginPage() {
                     </div>
 
                     <form onSubmit={(e) => { e.preventDefault(); handleEmailLogin(); }} className="space-y-5 text-left">
-                      <div className="space-y-1.5">
-                        <label htmlFor="email" className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
-                          E-mail
-                        </label>
-                        <input
-                          id="email"
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="voce@exemplo.com"
-                          className="w-full px-5 py-4 text-sm rounded-2xl border border-gray-100 bg-gray-50/50 focus:bg-white focus:border-brand-green focus:ring-4 focus:ring-brand-green/5 outline-none transition-all shadow-inner"
-                        />
-                      </div>
+                      {!showOtpInput ? (
+                        <>
+                          <div className="space-y-1.5">
+                            <label htmlFor="email" className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                              E-mail
+                            </label>
+                            <input
+                              id="email"
+                              type="email"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              placeholder="voce@exemplo.com"
+                              className="w-full px-5 py-4 text-sm rounded-2xl border border-gray-100 bg-gray-50/50 focus:bg-white focus:border-brand-green focus:ring-4 focus:ring-brand-green/5 outline-none transition-all shadow-inner"
+                            />
+                          </div>
 
-                      <div className="space-y-1.5">
-                        <label htmlFor="password" className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
-                          {emailMode === "signup" ? "Crie uma senha" : "Senha"}
-                        </label>
-                        <div className="relative">
-                          <input
-                            id="password"
-                            type={showPassword ? "text" : "password"}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder={emailMode === "signup" ? "Mínimo 6 caracteres" : "••••••••"}
-                            className="w-full px-5 py-4 text-sm rounded-2xl border border-gray-100 bg-gray-50/50 focus:bg-white focus:border-brand-green focus:ring-4 focus:ring-brand-green/5 outline-none transition-all shadow-inner"
-                          />
+                          <div className="space-y-1.5">
+                            <label htmlFor="password" className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">
+                              {emailMode === "signup" ? "Crie uma senha" : "Senha"}
+                            </label>
+                            <div className="relative">
+                              <input
+                                id="password"
+                                type={showPassword ? "text" : "password"}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder={emailMode === "signup" ? "Mínimo 6 caracteres" : "••••••••"}
+                                className="w-full px-5 py-4 text-sm rounded-2xl border border-gray-100 bg-gray-50/50 focus:bg-white focus:border-brand-green focus:ring-4 focus:ring-brand-green/5 outline-none transition-all shadow-inner"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword((v) => !v)}
+                                className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-2 transition-colors font-bold text-[10px] uppercase"
+                              >
+                                {showPassword ? "Esconder" : "Mostrar"}
+                              </button>
+                            </div>
+                          </div>
+
+                          {authError && <p className="text-red-500 text-[10px] font-bold uppercase pl-1">{authError}</p>}
+                          {authInfo && <p className="text-brand-green text-sm font-medium">{authInfo}</p>}
+
+                          <button
+                            type="submit"
+                            disabled={isEmailLoading}
+                            className="w-full bg-gray-900 text-white py-4 rounded-2xl font-bold text-sm hover:bg-black transition-all active:scale-[0.98] shadow-lg shadow-gray-200"
+                          >
+                            {isEmailLoading
+                              ? emailMode === "signup"
+                                ? "Criando conta..."
+                                : "Entrando..."
+                              : emailMode === "signup"
+                                ? "Criar conta"
+                                : "Entrar"}
+                          </button>
+                        </>
+                      ) : (
+                        <div className="space-y-5">
+                          <div className="space-y-2">
+                            <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Código de 6 dígitos</label>
+                            <input 
+                              type="text" 
+                              value={otpToken}
+                              onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                              placeholder="000000"
+                              className="w-full px-5 py-4 rounded-2xl border border-gray-100 bg-gray-50/50 focus:bg-white focus:border-brand-green focus:ring-4 focus:ring-brand-green/5 outline-none transition-all font-bold text-center tracking-[0.5em] text-lg shadow-inner"
+                            />
+                          </div>
+
+                          {authError && <p className="text-red-500 text-[10px] font-bold uppercase pl-1">{authError}</p>}
+                          {authInfo && <p className="text-brand-green text-sm font-medium">{authInfo}</p>}
+
                           <button
                             type="button"
-                            onClick={() => setShowPassword((v) => !v)}
-                            className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-2 transition-colors"
+                            onClick={handleVerifyEmailOtp}
+                            disabled={otpToken.length !== 6 || isVerifyingOtp}
+                            className="w-full bg-brand-green text-white py-4 rounded-2xl font-bold text-sm hover:brightness-105 transition-all active:scale-[0.98] shadow-lg shadow-green-900/10"
                           >
-                            {showPassword ? <span className="text-[10px] font-bold uppercase">Esconder</span> : 
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                              </svg>
-                            }
+                            {isVerifyingOtp ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : "Confirmar Código"}
+                          </button>
+
+                          <button 
+                            type="button"
+                            onClick={() => setShowOtpInput(false)}
+                            className="w-full text-xs text-gray-400 font-bold hover:text-gray-600"
+                          >
+                            Voltar para o formulário
                           </button>
                         </div>
-                      </div>
-
-                      {authError && <p className="text-red-500 text-[10px] font-bold uppercase pl-1">{authError}</p>}
-                      {authInfo && <p className="text-brand-green text-sm font-medium">{authInfo}</p>}
-
-                      <button
-                        type="submit"
-                        disabled={isEmailLoading}
-                        className="w-full bg-gray-900 text-white py-4 rounded-2xl font-bold text-sm hover:bg-black transition-all active:scale-[0.98] shadow-lg shadow-gray-200"
-                      >
-                        {isEmailLoading
-                          ? emailMode === "signup"
-                            ? "Criando conta..."
-                            : "Entrando..."
-                          : emailMode === "signup"
-                            ? "Criar conta"
-                            : "Entrar"}
-                      </button>
+                      )}
                     </form>
                     
                     <div className="flex flex-col gap-5 text-center">
@@ -555,17 +662,3 @@ function LoginPage() {
     </main>
   );
 }
-
-const Mail = ({ className }: { className?: string }) => (
-  <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="20" height="16" x="2" y="4" rx="2" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-  </svg>
-);
-
-const ArrowRight = ({ className }: { className?: string }) => (
-  <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 12h14" />
-    <path d="m12 5 7 7-7 7" />
-  </svg>
-);

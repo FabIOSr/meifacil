@@ -6,12 +6,16 @@ import { updateProfile } from '../lib/queries'
 import { AuthGuard } from '../components/AuthGuard'
 
 export const Route = createFileRoute('/onboarding')({
-  component: () => (
+  component: OnboardingRoute,
+})
+
+function OnboardingRoute() {
+  return (
     <AuthGuard>
       <OnboardingPage />
     </AuthGuard>
-  ),
-})
+  )
+}
 
 function OnboardingPage() {
   const navigate = useNavigate()

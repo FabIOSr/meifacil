@@ -9,12 +9,16 @@ import { generateMonthlyReport } from '../lib/pdf'
 import { getTransactions } from '../lib/queries'
 
 export const Route = createFileRoute('/dashboard')({
-  component: () => (
+  component: DashboardRoute,
+})
+
+function DashboardRoute() {
+  return (
     <AuthGuard>
       <DashboardPage />
     </AuthGuard>
-  ),
-})
+  )
+}
 
 function DashboardPage() {
   const { profile, user } = useAuth()

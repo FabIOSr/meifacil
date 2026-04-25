@@ -186,9 +186,11 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
 
             {/* Categoria Selection */}
             <div className="bg-white rounded-2xl p-4 space-y-3 shadow-sm border border-gray-50">
-              <div className="flex items-center gap-2">
-                <Tag className="w-4 h-4 text-gray-300" />
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Categoria</p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-gray-300" />
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Categoria</p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {categorias.map((cat) => (
