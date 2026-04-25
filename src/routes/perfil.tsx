@@ -206,9 +206,9 @@ function PerfilPage() {
             </div>
             <Link 
               to="/assinatura"
-              className="px-5 py-2.5 bg-brand-green text-white rounded-full text-sm font-bold shadow-md active:scale-95 transition-all flex items-center gap-1.5"
+              className="px-5 py-2.5 bg-brand-green text-white rounded-full text-sm font-bold shadow-md active:scale-95 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              Assinar Pro <ArrowRight className="w-4 h-4" />
+              Assinar Pro <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
           </div>
         )}
