@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useState, useMemo } from 'react'
-import { ChevronLeft, ChevronRight, Search, Lock as LucideLock } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, Lock as LucideLock, MessageSquare, Monitor } from 'lucide-react'
 import { AuthGuard, useAuth } from '../components/AuthGuard'
 import { TransactionModal } from '../components/TransactionModal'
 import { getTransactions } from '../lib/queries'
@@ -234,6 +234,13 @@ function HistoricoPage() {
                       <p className="text-sm font-bold text-gray-900 truncate">{t.descricao || 'Sem descrição'}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="px-2 py-0.5 bg-gray-100 text-[10px] font-bold text-gray-400 rounded-full uppercase tracking-tight">{t.categoria || 'Outro'}</span>
+                        <div className="flex items-center gap-1 opacity-40">
+                          {t.origem?.toLowerCase() === 'whatsapp' ? (
+                            <MessageSquare className="w-2.5 h-2.5 text-brand-green" />
+                          ) : (
+                            <Monitor className="w-2.5 h-2.5" />
+                          )}
+                        </div>
                       </div>
                     </div>
                     <div className="text-right">

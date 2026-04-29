@@ -179,17 +179,34 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
           <div className="space-y-8 animate-in fade-in duration-200">
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-4">
-                <div className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold shadow-sm ${tipo === 'entrada' ? 'bg-green-50 text-brand-green' : 'bg-red-50 text-brand-coral'}`}>
+                <div className={`relative w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold shadow-sm ${tipo === 'entrada' ? 'bg-green-50 text-brand-green' : 'bg-red-50 text-brand-coral'}`}>
                   {(() => {
                     const DynamicIcon = getIconForCategory(categoria, descricao)
                     return <DynamicIcon className="w-7 h-7" />
                   })()}
+                  {origem.toLowerCase() === 'whatsapp' && (
+                    <div className="absolute -top-1 -right-1 w-6 h-6 bg-white rounded-full flex items-center justify-center shadow-sm border border-brand-green/10">
+                      <Sparkles className="w-3.5 h-3.5 text-brand-green" />
+                    </div>
+                  )}
                 </div>
                 <div>
                   <h2 className="text-2xl font-serif font-bold text-gray-900">
                     {tipo === 'entrada' ? '+' : '-'} {formatCurrency(valor)}
                   </h2>
-                  <p className="text-sm text-gray-400 font-medium capitalize">{tipo}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm text-gray-400 font-medium capitalize">{tipo}</p>
+                    <span className="w-1 h-1 bg-gray-200 rounded-full" />
+                    <div className="flex items-center gap-1">
+                      {origem.toLowerCase() === 'whatsapp' ? (
+                        <span className="text-[10px] font-bold text-brand-green uppercase tracking-widest flex items-center gap-1">
+                          WhatsApp <Sparkles className="w-2.5 h-2.5" />
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Dashboard</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className="flex gap-2">
