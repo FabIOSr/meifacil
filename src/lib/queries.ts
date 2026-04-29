@@ -1,12 +1,20 @@
 import { supabase } from './supabase'
 
-export const getTransactions = async (userId: string, limit = 100) => {
-  const { data, error } = await supabase
+export const getTransactions = async (userId: string, limit = 100, startDate?: string, endDate?: string) => {
+  let query = supabase
     .from('transacoes')
     .select('*')
     .eq('user_id', userId)
     .order('data', { ascending: false })
-    .limit(limit)
+  
+  if (startDate) {
+    query = query.gte('data', startDate)
+  }
+  if (endDate) {
+    query = query.lte('data', endDate)
+  }
+  
+  const { data, error } = await query.limit(limit)
   
   if (error) throw error
   return data
