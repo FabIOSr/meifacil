@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { X, Calendar, Tag, FileText, Loader2, Trash2, Pencil } from 'lucide-react'
+import { X, Calendar, FileText, Loader2, Trash2, Pencil, Sparkles } from 'lucide-react'
 import { useAuth } from './AuthGuard'
 import { createTransaction, updateTransaction, deleteTransaction } from '../lib/queries'
 import { useQueryClient } from '@tanstack/react-query'
+import { getIconForCategory } from '../lib/iconMapper'
 
 interface TransactionModalProps {
   isOpen: boolean
@@ -24,6 +25,37 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
   const [origem, setOrigem] = useState<string>('dashboard')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isAutoSuggesting, setIsAutoSuggesting] = useState(false)
+
+  // Logic to auto-suggest category based on description
+  useEffect(() => {
+    if (viewMode || !descricao || descricao.length < 3) return
+
+    const timer = setTimeout(() => {
+      const desc = descricao.toLowerCase()
+      let suggestedCat = ''
+
+      if (tipo === 'entrada') {
+        if (desc.includes('vend') || desc.includes('produt')) suggestedCat = 'Venda'
+        if (desc.includes('servi') || desc.includes('cort') || desc.includes('unha') || desc.includes('escov')) suggestedCat = 'Serviço'
+        if (desc.includes('invest') || desc.includes('aplic')) suggestedCat = 'Investimento'
+      } else {
+        if (desc.includes('alug')) suggestedCat = 'Aluguel'
+        if (desc.includes('estoq') || desc.includes('mercador') || desc.includes('compr')) suggestedCat = 'Estoque'
+        if (desc.includes('market') || desc.includes('anunc') || desc.includes('ads') || desc.includes('instagr')) suggestedCat = 'Marketing'
+        if (desc.includes('ferram') || desc.includes('maquin') || desc.includes('equip')) suggestedCat = 'Ferramentas'
+        if (desc.includes('impost') || desc.includes('das') || desc.includes('tribut')) suggestedCat = 'Impostos'
+      }
+
+      if (suggestedCat && suggestedCat !== categoria) {
+        setIsAutoSuggesting(true)
+        setCategoria(suggestedCat)
+        setTimeout(() => setIsAutoSuggesting(false), 2000)
+      }
+    }, 800)
+
+    return () => clearTimeout(timer)
+  }, [descricao, tipo, viewMode])
 
   // Pre-fill if editing
   useEffect(() => {
@@ -148,7 +180,10 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-4">
                 <div className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold shadow-sm ${tipo === 'entrada' ? 'bg-green-50 text-brand-green' : 'bg-red-50 text-brand-coral'}`}>
-                  {tipo === 'entrada' ? '↗' : '↘'}
+                  {(() => {
+                    const DynamicIcon = getIconForCategory(categoria, descricao)
+                    return <DynamicIcon className="w-7 h-7" />
+                  })()}
                 </div>
                 <div>
                   <h2 className="text-2xl font-serif font-bold text-gray-900">
@@ -270,10 +305,21 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
                 </div>
 
                 {/* Categoria Selection */}
-                <div className="bg-white rounded-2xl p-4 space-y-3 shadow-sm border border-gray-50">
+                <div className="bg-white rounded-2xl p-4 space-y-3 shadow-sm border border-gray-50 relative overflow-hidden">
+                  {isAutoSuggesting && (
+                    <div className="absolute inset-0 bg-brand-green/5 flex items-center justify-center animate-in fade-in zoom-in duration-300 z-10 pointer-events-none">
+                      <div className="flex items-center gap-2 px-3 py-1 bg-white rounded-full shadow-sm border border-brand-green/20">
+                        <Sparkles className="w-3 h-3 text-brand-green animate-pulse" />
+                        <span className="text-[10px] font-bold text-brand-green uppercase tracking-widest">Sugerido por IA</span>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Tag className="w-4 h-4 text-gray-300" />
+                      {(() => {
+                        const CurrentIcon = getIconForCategory(categoria, descricao)
+                        return <CurrentIcon className="w-4 h-4 text-gray-300" />
+                      })()}
                       <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Categoria</p>
                     </div>
                   </div>

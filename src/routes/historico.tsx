@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Search, Lock as LucideLock } from 'lucide-re
 import { AuthGuard, useAuth } from '../components/AuthGuard'
 import { TransactionModal } from '../components/TransactionModal'
 import { getTransactions } from '../lib/queries'
+import { getIconForCategory } from '../lib/iconMapper'
 
 export const Route = createFileRoute('/historico')({
   component: HistoricoRoute,
@@ -219,12 +220,15 @@ function HistoricoPage() {
               <div className="bg-white rounded-3xl shadow-sm overflow-hidden divide-y divide-gray-50 border border-gray-50">
                 {items.map((t: any) => (
                   <div 
-                    key={t.id} 
+                    key={t.id}
                     onClick={() => handleEdit(t)}
                     className="p-4 flex items-center gap-4 active:bg-gray-50 transition-colors cursor-pointer"
-                  >
+                    >
                     <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold ${t.tipo === 'entrada' ? 'bg-green-50 text-brand-green' : 'bg-red-50 text-brand-coral'}`}>
-                      {t.tipo === 'entrada' ? '↑' : '↓'}
+                      {(() => {
+                        const DynamicIcon = getIconForCategory(t.categoria, t.descricao)
+                        return <DynamicIcon className="w-5 h-5" />
+                      })()}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-gray-900 truncate">{t.descricao || 'Sem descrição'}</p>
