@@ -106,6 +106,7 @@ function OnboardingPage() {
   }
 
   if (showSuccess) {
+    const isFromWhatsApp = user?.email?.endsWith('@whatsapp.meifacil.internal')
     const whatsappLink = `https://wa.me/5511999999999?text=${encodeURIComponent(`Oi! Acabei de me cadastrar no MEI Fácil, meu nome é ${formData.name}.`)}`
 
     return (
@@ -114,26 +115,40 @@ function OnboardingPage() {
           <CheckCircle2 className="w-20 h-20 text-brand-green" />
         </div>
         <h2 className="text-3xl font-serif font-bold text-gray-900 mb-2">Tudo pronto!</h2>
-        <p className="text-gray-500 mb-10">Sua conta foi configurada com sucesso.</p>
         
-        <div className="w-full space-y-4">
-          <a 
-            href={whatsappLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-3 w-full bg-brand-green text-white py-5 rounded-2xl font-bold shadow-lg shadow-green-100 active:scale-95 transition-all"
-          >
-            <MessageSquare className="w-6 h-6" />
-            Ativar Assistente WhatsApp
-          </a>
-          
-          <button 
-            onClick={() => navigate({ to: '/dashboard', replace: true })}
-            className="w-full py-4 text-gray-400 font-bold text-sm hover:text-gray-600 transition-colors"
-          >
-            Ir para o Dashboard
-          </button>
-        </div>
+        {isFromWhatsApp ? (
+          <>
+            <p className="text-gray-500 mb-10">Sua conta foi sincronizada com sucesso. Como você já usa nosso assistente no WhatsApp, pode continuar registrando tudo por lá!</p>
+            <button 
+              onClick={() => navigate({ to: '/dashboard', replace: true })}
+              className="w-full bg-brand-green text-white py-5 rounded-2xl font-bold shadow-lg shadow-green-100 active:scale-95 transition-all"
+            >
+              Ir para o Dashboard
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="text-gray-500 mb-10">Sua conta foi configurada com sucesso. Agora, ative seu assistente para começar a lançar gastos.</p>
+            <div className="w-full space-y-4">
+              <a 
+                href={whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-3 w-full bg-brand-green text-white py-5 rounded-2xl font-bold shadow-lg shadow-green-100 active:scale-95 transition-all"
+              >
+                <MessageSquare className="w-6 h-6" />
+                Ativar Assistente WhatsApp
+              </a>
+              
+              <button 
+                onClick={() => navigate({ to: '/dashboard', replace: true })}
+                className="w-full py-4 text-gray-400 font-bold text-sm hover:text-gray-600 transition-colors"
+              >
+                Pular e ir para o Dashboard
+              </button>
+            </div>
+          </>
+        )}
       </div>
     )
   }
