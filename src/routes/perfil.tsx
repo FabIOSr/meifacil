@@ -8,8 +8,7 @@ import {
   Zap, 
   Sparkles, 
   ArrowRight, 
-  Loader2, 
-  Pencil, 
+  Pencil,
   X, 
   LogOut, 
   ChevronRight, 
@@ -54,7 +53,6 @@ function Modal({ isOpen, onClose, title, subtitle, children }: { isOpen: boolean
 
 function PerfilPage() {
   const { profile, user, logout, refreshProfile } = useAuth()
-  const [isUpgrading, setIsUpgrading] = useState(false)
   
   // Modals state
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
@@ -81,20 +79,6 @@ function PerfilPage() {
       setWhatsapp(profile.whatsapp || '')
     }
   }, [profile])
-
-  const handleUpgrade = async () => {
-    setIsUpgrading(true)
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    try {
-      await updateProfile(user!.id, { plano: 'pro' })
-      await refreshProfile()
-      alert('Parabéns! Agora você é Pro ✨')
-    } catch (e) {
-      alert('Erro ao atualizar plano')
-    } finally {
-      setIsUpgrading(false)
-    }
-  }
 
   const handleSaveProfile = async () => {
     try {

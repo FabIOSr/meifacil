@@ -36,15 +36,18 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
       let suggestedCat = ''
 
       if (tipo === 'entrada') {
-        if (desc.includes('vend') || desc.includes('produt')) suggestedCat = 'Venda'
-        if (desc.includes('servi') || desc.includes('cort') || desc.includes('unha') || desc.includes('escov')) suggestedCat = 'Serviço'
-        if (desc.includes('invest') || desc.includes('aplic')) suggestedCat = 'Investimento'
+        if (desc.includes('vend') || desc.includes('produt') || desc.includes('kit')) suggestedCat = 'Venda'
+        if (desc.includes('servi') || desc.includes('cort') || desc.includes('unha') || desc.includes('escov') || desc.includes('aula') || desc.includes('consert')) suggestedCat = 'Serviço'
+        if (desc.includes('invest') || desc.includes('aplic') || desc.includes('rendiment')) suggestedCat = 'Investimento'
+        if (desc.includes('salario') || desc.includes('salário') || desc.includes('pix')) suggestedCat = 'Venda' // Pix usually means sale for MEI
       } else {
         if (desc.includes('alug')) suggestedCat = 'Aluguel'
-        if (desc.includes('estoq') || desc.includes('mercador') || desc.includes('compr')) suggestedCat = 'Estoque'
-        if (desc.includes('market') || desc.includes('anunc') || desc.includes('ads') || desc.includes('instagr')) suggestedCat = 'Marketing'
-        if (desc.includes('ferram') || desc.includes('maquin') || desc.includes('equip')) suggestedCat = 'Ferramentas'
-        if (desc.includes('impost') || desc.includes('das') || desc.includes('tribut')) suggestedCat = 'Impostos'
+        if (desc.includes('estoq') || desc.includes('mercador') || desc.includes('compr') || desc.includes('materia') || desc.includes('insumo')) suggestedCat = 'Estoque'
+        if (desc.includes('market') || desc.includes('anunc') || desc.includes('ads') || desc.includes('instagr') || desc.includes('facebook') || desc.includes('google')) suggestedCat = 'Marketing'
+        if (desc.includes('ferram') || desc.includes('maquin') || desc.includes('equip') || desc.includes('manutenc')) suggestedCat = 'Ferramentas'
+        if (desc.includes('impost') || desc.includes('das') || desc.includes('tribut') || desc.includes('taxa')) suggestedCat = 'Impostos'
+        if (desc.includes('uber') || desc.includes('gasolin') || desc.includes('combust') || desc.includes('viagem') || desc.includes('passagem')) suggestedCat = 'Outro' // Will show icon though
+        if (desc.includes('comida') || desc.includes('almoco') || desc.includes('jantar') || desc.includes('cafe') || desc.includes('lanche')) suggestedCat = 'Outro'
       }
 
       if (suggestedCat && suggestedCat !== categoria) {
@@ -156,9 +159,11 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
     }
   }
 
-  const categorias = tipo === 'entrada' 
+  const categoriasFixas = tipo === 'entrada' 
     ? ['Venda', 'Serviço', 'Investimento', 'Outro']
     : ['Aluguel', 'Estoque', 'Marketing', 'Ferramentas', 'Impostos', 'Outro']
+
+  const isCategoriaPersonalizada = categoria && !categoriasFixas.includes(categoria)
 
   const formatDateLong = (dateStr: string) => {
     if (!dateStr) return ''
@@ -341,7 +346,7 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {categorias.map((cat) => (
+                    {categoriasFixas.map((cat) => (
                       <button
                         key={cat}
                         type="button"
@@ -351,6 +356,14 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
                         {cat}
                       </button>
                     ))}
+                    {isCategoriaPersonalizada && (
+                      <button
+                        type="button"
+                        className="px-4 py-2 rounded-full text-xs font-bold transition-all border bg-brand-green border-brand-green text-white shadow-sm"
+                      >
+                        {categoria}
+                      </button>
+                    )}
                   </div>
                 </div>
 

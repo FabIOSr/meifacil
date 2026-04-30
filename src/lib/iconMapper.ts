@@ -17,7 +17,16 @@ import {
   ShoppingCart,
   DollarSign,
   Tag,
-  Briefcase
+  Briefcase,
+  Users,
+  Star,
+  Gift,
+  Heart,
+  Plane,
+  Book,
+  Wallet,
+  CreditCard,
+  Banknote
 } from 'lucide-react'
 
 // Mapeamento de categorias/termos para ícones do Lucide
@@ -25,10 +34,14 @@ export const categoryIcons: Record<string, any> = {
   // Entradas
   'venda': ShoppingBag,
   'serviço': Scissors,
+  'servico': Scissors,
   'investimento': TrendingUp,
   'vendi': ShoppingBag,
   'recebi': DollarSign,
   'pagamento': DollarSign,
+  'pix': Banknote,
+  'salário': Wallet,
+  'salario': Wallet,
   
   // Saídas
   'aluguel': Home,
@@ -39,10 +52,16 @@ export const categoryIcons: Record<string, any> = {
   'gasolina': Car,
   'combustível': Car,
   'combustivel': Car,
+  'uber': Car,
   'transporte': Truck,
   'comida': Utensils,
   'restaurante': Utensils,
+  'almoço': Utensils,
+  'jantar': Utensils,
+  'café': Coffee,
+  'cafe': Coffee,
   'mercado': ShoppingCart,
+  'supermercado': ShoppingCart,
   'beleza': Brush,
   'cabelo': Scissors,
   'unha': Brush,
@@ -51,27 +70,44 @@ export const categoryIcons: Record<string, any> = {
   'celular': Smartphone,
   'software': Laptop,
   'equipamento': Wrench,
-  'café': Coffee,
-  'cafe': Coffee,
+  'assinatura': CreditCard,
+  'mensalidade': CreditCard,
+  'viagem': Plane,
+  'saúde': Heart,
+  'saude': Heart,
+  'farmácia': Heart,
+  'educação': Book,
+  'educacao': Book,
+  'curso': Book,
   
   // Geral/Fallback
   'outro': Tag,
   'outros': Tag,
-  'geral': Briefcase
+  'geral': Briefcase,
+  'pessoal': Users,
+  'presente': Gift,
+  'favorito': Star,
 }
 
 export function getIconForCategory(category: string, description: string = '') {
-  const desc = description.toLowerCase()
-  const cat = category.toLowerCase()
+  const desc = (description || '').toLowerCase()
+  const cat = (category || '').toLowerCase()
 
-  // 1. Tenta encontrar por palavras-chave na descrição (mais específico)
+  // 1. Tenta encontrar por palavras-chave na descrição (prioridade alta)
+  // Procuramos por match exato de palavras para evitar falso-positivo em frases longas
+  const words = desc.split(/\s+/)
+  for (const word of words) {
+    if (categoryIcons[word]) return categoryIcons[word]
+  }
+
+  // 2. Tenta encontrar se a descrição contém a chave (match parcial)
   for (const [key, icon] of Object.entries(categoryIcons)) {
     if (desc.includes(key)) return icon
   }
 
-  // 2. Tenta encontrar pelo nome da categoria
+  // 3. Tenta encontrar pelo nome da categoria
   if (categoryIcons[cat]) return categoryIcons[cat]
 
-  // 3. Fallback padrão
+  // 4. Fallback padrão
   return Tag
 }

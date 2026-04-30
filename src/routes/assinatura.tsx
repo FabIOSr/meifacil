@@ -29,7 +29,7 @@ function AssinaturaRoute() {
 }
 
 function AssinaturaPage() {
-  const { profile, user, refreshProfile } = useAuth()
+  const { user, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<'mensal' | 'anual'>('mensal')
