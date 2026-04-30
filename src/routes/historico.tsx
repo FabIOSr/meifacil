@@ -29,11 +29,24 @@ function HistoricoPage() {
   })
   
   const [filter, setFilter] = useState<'all' | 'entrada' | 'saida'>('all')
+  const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [search, setSearch] = useState('')
-  const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
 
   const allTransactions = transactions || []
+
+  // Extract unique categories from all transactions and normalize them
+  const categories = useMemo(() => {
+    const cats = new Set<string>()
+    allTransactions.forEach((t: any) => {
+      if (t.categoria) {
+        // Normalize to Capitalized Case for the UI
+        const normalized = t.categoria.trim().charAt(0).toUpperCase() + t.categoria.trim().slice(1).toLowerCase()
+        cats.add(normalized)
+      }
+    })
+    return Array.from(cats).sort()
+  }, [allTransactions])
+
   const limitedTransactions = isPro ? allTransactions : allTransactions.slice(0, 30)
 
   // Month selection state
@@ -66,8 +79,13 @@ function HistoricoPage() {
   const filteredTransactions = limitedTransactions?.filter((t: any) => {
     const matchesMonth = t.data?.startsWith(selectedMonth)
     const matchesFilter = filter === 'all' || t.tipo === filter
+    
+    // Case-insensitive category matching
+    const normalizedTransCat = t.categoria ? (t.categoria.trim().charAt(0).toUpperCase() + t.categoria.trim().slice(1).toLowerCase()) : ''
+    const matchesCategory = selectedCategory === 'all' || normalizedTransCat === selectedCategory
+    
     const matchesSearch = (t.descricao || '').toLowerCase().includes(search.toLowerCase())
-    return matchesMonth && matchesFilter && matchesSearch
+    return matchesMonth && matchesFilter && matchesCategory && matchesSearch
   })
 
   const income = filteredTransactions
@@ -87,6 +105,9 @@ function HistoricoPage() {
     acc[date].push(t)
     return acc
   }, {})
+
+  const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   const handleEdit = (t: any) => {
     setSelectedTransaction(t)
@@ -147,7 +168,7 @@ function HistoricoPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="px-6 mb-6">
+      <div className="px-6 mb-6 space-y-4">
         <div className="flex gap-2">
           {[
             { id: 'all', label: 'Todos' },
@@ -163,6 +184,27 @@ function HistoricoPage() {
             </button>
           ))}
         </div>
+
+        {/* Category Pills */}
+        {categories.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-2 px-2">
+            <button
+              onClick={() => setSelectedCategory('all')}
+              className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all border shrink-0 ${selectedCategory === 'all' ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-100 text-gray-400'}`}
+            >
+              Tudo
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all border shrink-0 ${selectedCategory === cat ? 'bg-brand-green border-brand-green text-white' : 'bg-white border-gray-100 text-gray-400'}`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Summary Strip */}
