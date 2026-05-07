@@ -139,6 +139,8 @@ function AnalisesPage() {
     '#5C6BC0', // Indigo
   ]
 
+  const isAnalisesEmpty = transactions?.length === 0
+
   return (
     <div className="flex flex-col min-h-screen bg-brand-off-white max-w-[420px] mx-auto pb-10">
       {/* Header */}
@@ -150,9 +152,32 @@ function AnalisesPage() {
       </header>
 
       <div className="px-6 space-y-6">
-        {/* Time Range Selector */}
-        <div className="space-y-4">
-          <div className="flex p-1 bg-white rounded-2xl border border-gray-100 shadow-sm">
+        {isAnalisesEmpty ? (
+          <div className="bg-white rounded-[32px] p-10 text-center space-y-6 border border-gray-50 shadow-sm animate-in fade-in zoom-in-95 duration-500 my-4">
+            <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-2">
+              <span className="text-5xl">📊</span>
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-xl font-serif font-bold text-gray-900">Gráficos em construção</h2>
+              <p className="text-sm text-gray-400 leading-relaxed">
+                Para gerarmos suas análises de desempenho, precisamos de pelo menos um lançamento no sistema.
+              </p>
+            </div>
+            
+            <div className="pt-4">
+              <Link 
+                to="/dashboard"
+                className="inline-block bg-brand-green text-white px-8 py-4 rounded-2xl font-bold shadow-lg shadow-green-100 active:scale-95 transition-all"
+              >
+                Registrar agora
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Time Range Selector */}
+            <div className="space-y-4">
+              <div className="flex p-1 bg-white rounded-2xl border border-gray-100 shadow-sm">
             {(['3m', '6m', '12m', 'custom'] as const).map((range) => (
               <button
                 key={range}
@@ -406,7 +431,9 @@ function AnalisesPage() {
             </div>
           )}
         </div>
-      </div>
-    </div>
-  )
+      </>
+    )}
+  </div>
+</div>
+)
 }

@@ -76,9 +76,14 @@ export const categoryIcons: Record<string, any> = {
   'saúde': Heart,
   'saude': Heart,
   'farmácia': Heart,
+  'farmacia': Heart,
   'educação': Book,
   'educacao': Book,
   'curso': Book,
+  'treinamento': Book,
+  'frete': Truck,
+  'logística': Truck,
+  'logistica': Truck,
   
   // Geral/Fallback
   'outro': Tag,
@@ -87,27 +92,43 @@ export const categoryIcons: Record<string, any> = {
   'pessoal': Users,
   'presente': Gift,
   'favorito': Star,
+  'diversos': Tag,
 }
 
+/**
+ * Returns a Lucide icon component based on category or description keywords.
+ * Smart matching handles synonyms and common business terms.
+ */
 export function getIconForCategory(category: string, description: string = '') {
   const desc = (description || '').toLowerCase()
   const cat = (category || '').toLowerCase()
 
-  // 1. Tenta encontrar por palavras-chave na descrição (prioridade alta)
-  // Procuramos por match exato de palavras para evitar falso-positivo em frases longas
-  const words = desc.split(/\s+/)
-  for (const word of words) {
-    if (categoryIcons[word]) return categoryIcons[word]
-  }
-
-  // 2. Tenta encontrar se a descrição contém a chave (match parcial)
-  for (const [key, icon] of Object.entries(categoryIcons)) {
-    if (desc.includes(key)) return icon
-  }
-
-  // 3. Tenta encontrar pelo nome da categoria
+  // 1. Exact match for category name in our dictionary
   if (categoryIcons[cat]) return categoryIcons[cat]
 
-  // 4. Fallback padrão
-  return Tag
+  // 2. Try to find by keywords in description (high priority)
+  // We look for exact word matches first
+  const words = desc.split(/[\s,.-]+/)
+  for (const word of words) {
+    if (word.length > 2 && categoryIcons[word]) return categoryIcons[word]
+  }
+
+  // 3. Partial match in description
+  for (const [key, icon] of Object.entries(categoryIcons)) {
+    if (key.length > 3 && desc.includes(key)) return icon
+  }
+
+  // 4. Default fallback based on whether it's a known generic category
+  return categoryIcons['outro']
+}
+
+/**
+ * Checks if a category string is one of our "standard" ones
+ */
+export function isStandardCategory(category: string, type: 'entrada' | 'saida') {
+  const standard = type === 'entrada' 
+    ? ['venda', 'serviço', 'servico', 'investimento', 'outro']
+    : ['aluguel', 'estoque', 'marketing', 'ferramentas', 'impostos', 'outro']
+  
+  return standard.includes(category.toLowerCase())
 }

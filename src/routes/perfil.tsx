@@ -330,17 +330,17 @@ function PerfilPage() {
 
         {/* 6. Legal / Support Card */}
         <div className="bg-white rounded-[24px] shadow-sm border border-gray-100/50 overflow-hidden divide-y divide-gray-50">
-          <button className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors">
+          <Link to="/suporte" className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors text-left">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center text-brand-green">
+              <div className="w-10 h-10 bg-green-50 rounded-2xl flex items-center justify-center text-brand-green">
                 <Headset className="w-5 h-5" />
               </div>
               <span className="text-sm font-bold text-gray-700">Falar com suporte</span>
             </div>
             <ChevronRight className="w-4 h-4 text-gray-300" />
-          </button>
+          </Link>
           
-          <button className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors">
+          <Link to="/termos" className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors text-left">
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-400">
                 <FileText className="w-5 h-5" />
@@ -348,9 +348,9 @@ function PerfilPage() {
               <span className="text-sm font-bold text-gray-700">Termos de uso</span>
             </div>
             <ChevronRight className="w-4 h-4 text-gray-300" />
-          </button>
+          </Link>
 
-          <button className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors">
+          <Link to="/privacidade" className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors text-left">
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-400">
                 <ShieldCheck className="w-5 h-5" />
@@ -358,7 +358,17 @@ function PerfilPage() {
               <span className="text-sm font-bold text-gray-700">Política de privacidade</span>
             </div>
             <ChevronRight className="w-4 h-4 text-gray-300" />
-          </button>
+          </Link>
+
+          <Link to="/cookies" className="w-full p-6 flex items-center justify-between active:bg-gray-50 transition-colors text-left">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-400">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <span className="text-sm font-bold text-gray-700">Política de Cookies</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-300" />
+          </Link>
         </div>
 
         {/* 7. Logout Link */}

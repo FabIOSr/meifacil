@@ -10,9 +10,10 @@ Este documento rastreia a evolução do projeto, alinhando o desenvolvimento do 
 ### **Dashboard (Frontend)**
 - [x] Criar biblioteca de ícones dinâmica (`iconMapper.ts`).
 - [x] Implementar sugestão automática de categoria ao digitar no Modal.
+- [x] Estados Vazios (Empty States) de Alto Impacto (Dashboard, Histórico, Análises).
 - [x] Substituir setas genéricas por ícones dinâmicos no Histórico.
-- [ ] Ajustar lógica de "Novas Categorias": Permitir que categorias vindas do banco (via n8n) sejam renderizadas mesmo que não estejam na lista fixa.
-- [ ] Criar indicador visual de "Registro via WhatsApp" no card de detalhes.
+- [x] Ajustar lógica de "Novas Categorias": Permitir que categorias vindas do banco (via n8n) sejam renderizadas mesmo que não estejam na lista fixa.
+- [x] Criar indicador visual de "Registro via WhatsApp" no card de detalhes.
 
 ### **Automação (n8n / IA)**
 - [ ] Configurar Workflow de Classificação com `gpt-4o-mini`.

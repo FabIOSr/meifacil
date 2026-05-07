@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
-import { X, Calendar, FileText, Loader2, Trash2, Pencil, Sparkles } from 'lucide-react'
+import { X, Calendar, FileText, Loader2, Trash2, Pencil, Sparkles, MessageSquare, Info, Monitor } from 'lucide-react'
 import { useAuth } from './AuthGuard'
 import { createTransaction, updateTransaction, deleteTransaction } from '../lib/queries'
 import { useQueryClient } from '@tanstack/react-query'
-import { getIconForCategory } from '../lib/iconMapper'
+import { getIconForCategory, isStandardCategory } from '../lib/iconMapper'
 
 interface TransactionModalProps {
   isOpen: boolean
@@ -163,7 +163,7 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
     ? ['Venda', 'Serviço', 'Investimento', 'Outro']
     : ['Aluguel', 'Estoque', 'Marketing', 'Ferramentas', 'Impostos', 'Outro']
 
-  const isCategoriaPersonalizada = categoria && !categoriasFixas.includes(categoria)
+  const isCustom = categoria && !isStandardCategory(categoria, tipo)
 
   const formatDateLong = (dateStr: string) => {
     if (!dateStr) return ''
@@ -204,9 +204,10 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
                     <span className="w-1 h-1 bg-gray-200 rounded-full" />
                     <div className="flex items-center gap-1">
                       {origem.toLowerCase() === 'whatsapp' ? (
-                        <span className="text-[10px] font-bold text-brand-green uppercase tracking-widest flex items-center gap-1">
-                          WhatsApp <Sparkles className="w-2.5 h-2.5" />
-                        </span>
+                        <div className="flex items-center gap-1 bg-brand-green/10 px-2 py-0.5 rounded-md border border-brand-green/20">
+                          <Sparkles className="w-2.5 h-2.5 text-brand-green" />
+                          <span className="text-[9px] font-bold text-brand-green uppercase tracking-wider">Processado por IA</span>
+                        </div>
                       ) : (
                         <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Dashboard</span>
                       )}
@@ -242,8 +243,23 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
               </div>
               <div className="flex justify-between items-center py-1">
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">ORIGEM</span>
-                <span className="text-sm font-bold text-gray-700 capitalize">{origem}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-gray-700 capitalize">{origem}</span>
+                  {origem.toLowerCase() === 'whatsapp' ? (
+                    <MessageSquare className="w-3.5 h-3.5 text-brand-green" />
+                  ) : (
+                    <Monitor className="w-3.5 h-3.5 text-gray-400" />
+                  )}
+                </div>
               </div>
+              {origem.toLowerCase() === 'whatsapp' && (
+                <div className="pt-2 border-t border-gray-100 flex items-start gap-2">
+                  <Info className="w-3.5 h-3.5 text-brand-green mt-0.5" />
+                  <p className="text-[10px] text-gray-500 leading-tight">
+                    Este lançamento foi processado automaticamente pela IA a partir de uma mensagem no WhatsApp.
+                  </p>
+                </div>
+              )}
             </div>
 
             <button 
@@ -351,18 +367,16 @@ export function TransactionModal({ isOpen, onClose, initialType = 'entrada', tra
                         key={cat}
                         type="button"
                         onClick={() => setCategoria(cat)}
-                        className={`px-4 py-2 rounded-full text-xs font-bold transition-all border ${categoria === cat ? 'bg-brand-green border-brand-green text-white shadow-sm' : 'bg-gray-50 border-transparent text-gray-400 hover:border-gray-200'}`}
+                        className={`px-4 py-2 rounded-full text-xs font-bold transition-all border ${categoria.toLowerCase() === cat.toLowerCase() ? 'bg-brand-green border-brand-green text-white shadow-sm' : 'bg-gray-50 border-transparent text-gray-400 hover:border-gray-200'}`}
                       >
                         {cat}
                       </button>
                     ))}
-                    {isCategoriaPersonalizada && (
-                      <button
-                        type="button"
-                        className="px-4 py-2 rounded-full text-xs font-bold transition-all border bg-brand-green border-brand-green text-white shadow-sm"
-                      >
-                        {categoria}
-                      </button>
+                    {isCustom && (
+                      <div className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-brand-green border border-brand-green text-white shadow-sm">
+                        <span>{categoria}</span>
+                        <Sparkles className="w-3 h-3 text-white/80" />
+                      </div>
                     )}
                   </div>
                 </div>

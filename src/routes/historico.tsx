@@ -28,6 +28,7 @@ function HistoricoPage() {
     queryFn: () => getTransactions(user!.id, 1000)
   })
   
+  const [displayLimit, setDisplayLimit] = useState(20)
   const [filter, setFilter] = useState<'all' | 'entrada' | 'saida'>('all')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [search, setSearch] = useState('')
@@ -47,23 +48,38 @@ function HistoricoPage() {
     return Array.from(cats).sort()
   }, [allTransactions])
 
-  const limitedTransactions = isPro ? allTransactions : allTransactions.slice(0, 30)
-
   // Month selection state
   const availableMonths = useMemo(() => {
     const months = new Set<string>()
     const current = new Date().toISOString().slice(0, 7)
     months.add(current)
     
-    limitedTransactions?.forEach((t: any) => {
+    allTransactions?.forEach((t: any) => {
       if (t.data) months.add(t.data.slice(0, 7))
     })
     
     return Array.from(months).sort((a, b) => a.localeCompare(b))
-  }, [limitedTransactions])
+  }, [allTransactions])
 
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(availableMonths.length - 1)
   const selectedMonth = availableMonths[selectedMonthIndex]
+
+  // Filter logic (Search, Category, Type, Month) applied BEFORE limit for functional correctness
+  const filteredTotal = useMemo(() => {
+    return allTransactions.filter((t: any) => {
+      const matchesMonth = t.data?.startsWith(selectedMonth)
+      const matchesFilter = filter === 'all' || t.tipo === filter
+      
+      const normalizedTransCat = t.categoria ? (t.categoria.trim().charAt(0).toUpperCase() + t.categoria.trim().slice(1).toLowerCase()) : ''
+      const matchesCategory = selectedCategory === 'all' || normalizedTransCat === selectedCategory
+      
+      const matchesSearch = (t.descricao || '').toLowerCase().includes(search.toLowerCase())
+      return matchesMonth && matchesFilter && matchesCategory && matchesSearch
+    })
+  }, [allTransactions, selectedMonth, filter, selectedCategory, search])
+
+  // Apply visual limits
+  const maxPossible = isPro ? filteredTotal.length : Math.min(filteredTotal.length, 30)
 
   const formatMonthName = (monthKey: string) => {
     if (!monthKey) return ''
@@ -76,23 +92,15 @@ function HistoricoPage() {
   const prevMonth = availableMonths[selectedMonthIndex - 1]
   const nextMonth = availableMonths[selectedMonthIndex + 1]
 
-  const filteredTransactions = limitedTransactions?.filter((t: any) => {
-    const matchesMonth = t.data?.startsWith(selectedMonth)
-    const matchesFilter = filter === 'all' || t.tipo === filter
-    
-    // Case-insensitive category matching
-    const normalizedTransCat = t.categoria ? (t.categoria.trim().charAt(0).toUpperCase() + t.categoria.trim().slice(1).toLowerCase()) : ''
-    const matchesCategory = selectedCategory === 'all' || normalizedTransCat === selectedCategory
-    
-    const matchesSearch = (t.descricao || '').toLowerCase().includes(search.toLowerCase())
-    return matchesMonth && matchesFilter && matchesCategory && matchesSearch
-  })
+  const filteredTransactions = filteredTotal.slice(0, Math.min(displayLimit, maxPossible))
+  
+  const hasMore = displayLimit < maxPossible
 
-  const income = filteredTransactions
+  const income = filteredTotal
     ?.filter((t: any) => t.tipo === 'entrada')
     .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
   
-  const expenses = filteredTransactions
+  const expenses = filteredTotal
     ?.filter((t: any) => t.tipo === 'saida')
     .reduce((acc: number, t: any) => acc + Number(t.valor), 0) || 0
 
@@ -246,11 +254,24 @@ function HistoricoPage() {
       {/* List */}
       <div className="px-6 space-y-6 flex-1">
         {(!grouped || Object.keys(grouped).length === 0) ? (
-          <div className="py-20 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="text-6xl grayscale opacity-20">📥</div>
-            <div>
-              <p className="font-bold text-gray-900">Nenhum lançamento</p>
-              <p className="text-sm text-gray-400 mt-1">Registre pelo WhatsApp ou pelo botão + no início</p>
+          <div className="bg-white rounded-[32px] p-10 text-center space-y-6 border border-gray-50 shadow-sm animate-in fade-in zoom-in-95 duration-500 my-4">
+            <div className="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-2 grayscale opacity-40">
+              <span className="text-5xl">📋</span>
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-xl font-serif font-bold text-gray-900">Seu histórico está vazio</h2>
+              <p className="text-sm text-gray-400 leading-relaxed px-4">
+                Quando você começar a lançar seus gastos e vendas, eles aparecerão organizados aqui.
+              </p>
+            </div>
+            
+            <div className="pt-4">
+              <Link 
+                to="/dashboard"
+                className="inline-block bg-brand-green text-white px-8 py-4 rounded-2xl font-bold shadow-lg shadow-green-100 active:scale-95 transition-all"
+              >
+                Começar a lançar
+              </Link>
             </div>
           </div>
         ) : (
@@ -300,21 +321,29 @@ function HistoricoPage() {
           ))
         )}
         
-        {!isPro && allTransactions.length > 30 && (
+        {!isPro && filteredTotal.length > 30 && !hasMore && (
           <div className="bg-gradient-to-b from-transparent to-brand-off-white pt-10 pb-6 text-center -mt-10 relative z-10">
-            <div className="bg-white p-6 rounded-3xl shadow-lg border border-amber-100 mx-4">
+            <div className="bg-white p-6 rounded-3xl shadow-lg border border-amber-100 mx-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="w-10 h-10 bg-amber-50 rounded-2xl flex items-center justify-center text-brand-amber mx-auto mb-3">
                 <LucideLock className="w-5 h-5" />
               </div>
               <p className="text-sm font-bold text-gray-900 mb-1">Limite do Plano Gratuito</p>
-              <p className="text-[10px] text-gray-500 mb-4">Você possui mais {allTransactions.length - 30} lançamentos ocultos. Assine o PRO para histórico ilimitado.</p>
+              <p className="text-[10px] text-gray-500 mb-4">
+                Você possui mais {filteredTotal.length - 30} lançamentos ocultos neste filtro. 
+                Assine o PRO para histórico ilimitado.
+              </p>
               <Link to="/assinatura" className="inline-block bg-brand-green text-white px-8 py-3 rounded-2xl font-bold text-xs shadow-md shadow-green-100">Ver Planos PRO</Link>
             </div>
           </div>
         )}
         
-        {isPro && filteredTransactions && filteredTransactions.length > 0 && (
-          <button className="w-full py-6 text-brand-green font-bold text-sm">Carregar mais</button>
+        {hasMore && (
+          <button 
+            onClick={() => setDisplayLimit(prev => prev + 20)}
+            className="w-full py-6 text-brand-green font-bold text-sm active:scale-95 transition-all"
+          >
+            Carregar mais antigos...
+          </button>
         )}
       </div>
 
